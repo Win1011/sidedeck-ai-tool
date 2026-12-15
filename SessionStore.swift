@@ -305,7 +305,7 @@ extension AppDelegate {
             }
         }
 
-        // 2. Read exact project display names from conversations_fts (covers non-workspace projects like 自媒体 / 兴趣卡!)
+        // 2. Read exact project display names from conversations_fts (covers projects that are not tied to a workspace folder)
         let sql2 = "SELECT DISTINCT cs.project_id, f.project, f.workspace FROM conversation_summaries cs JOIN conversations_fts f ON cs.conversation_id = f.conversation_id WHERE cs.project_id != '' AND (f.project != '' OR f.workspace != '');"
         var s2: OpaquePointer?
         if sqlite3_prepare_v2(db, sql2, -1, &s2, nil) == SQLITE_OK, let s2 = s2 {
