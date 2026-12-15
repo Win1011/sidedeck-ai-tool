@@ -1,0 +1,1184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SideDeck 设置</title>
+  <script src="illustrated-icons.js"></script>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --sidebar: rgba(240, 242, 248, 0.72);
+      --card: rgba(255, 255, 255, 0.85);
+      --card-hover: #ffffff;
+      --fg: #14161c;
+      --fg-2: #5c6270;
+      --fg-3: #8e95a5;
+      --border: rgba(20, 22, 28, 0.09);
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.13);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #16181e;
+        --sidebar: rgba(24, 26, 33, 0.78);
+        --card: rgba(255, 255, 255, 0.06);
+        --card-hover: rgba(255, 255, 255, 0.10);
+        --fg: #f2f4f8;
+        --fg-2: #9ba1b0;
+        --fg-3: #646a78;
+        --border: rgba(255, 255, 255, 0.10);
+      }
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: transparent;
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    .layout {
+      display: flex;
+      height: 100vh;
+    }
+
+    /* Left macOS Settings Sidebar Menu */
+    .nav {
+      width: 176px;
+      background: var(--sidebar);
+      border-right: 0.5px solid var(--border);
+      padding: 44px 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    .nav-brand {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--fg-3);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 0 10px 8px;
+    }
+    .nav-item {
+      height: 32px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--fg-2);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.12s, color 0.12s;
+    }
+    .nav-item:hover { background: var(--card); color: var(--fg); }
+    .nav-item svg {
+      width: 14px; height: 14px; flex-shrink: 0;
+      stroke: currentColor; stroke-width: 1.75; fill: none;
+      stroke-linecap: round; stroke-linejoin: round; opacity: 0.82;
+    }
+    .nav-item.on svg { opacity: 1; }
+    .nav-item.on {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .nav-foot {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 0.5px solid var(--border);
+    }
+
+    /* Right Content Pane */
+    .main {
+      flex: 1;
+      background: var(--bg);
+      padding: 36px 24px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .page-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+    .page-sub {
+      font-size: 12px;
+      color: var(--fg-2);
+      margin: 3px 0 0;
+    }
+
+    .card {
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      background: var(--card);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 650;
+      color: var(--fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Skin pills */
+    .skin-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+    }
+    .skin-btn {
+      position: relative;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: transparent;
+      padding: 8px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      color: var(--fg);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .skin-btn.sel { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+    .skin-dot { width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(128,128,128,0.28); }
+    .skin-badge {
+      position: absolute; top: 4px; right: 4px;
+      font-size: 8.5px; font-weight: 700; padding: 1px 4px;
+      border-radius: 999px; background: var(--accent); color: #fff;
+    }
+    .wp-preview {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px; border-radius: 10px; border: 0.5px solid var(--border);
+    }
+    .wp-thumb {
+      width: 44px; height: 56px; border-radius: 8px;
+      background-size: cover; background-position: center;
+      border: 0.5px solid var(--border); flex-shrink: 0;
+    }
+    .app-chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+    .app-chip {
+      height: 26px; padding: 0 9px; border-radius: 999px;
+      border: 0.5px solid var(--border); background: transparent;
+      color: var(--fg-2); font-size: 11.5px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .app-chip:hover { background: var(--card-hover); color: var(--fg); }
+    .app-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+    /* PS 2D Color Picker */
+    .slot-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+    .slot-btn {
+      height: 32px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--fg);
+      font-size: 12px;
+      font-weight: 550;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .slot-btn.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 650; }
+    .slot-dot { width: 13px; height: 13px; border-radius: 50%; border: 1px solid rgba(128,128,128,0.35); }
+
+    .sv-box {
+      position: relative;
+      width: 100%;
+      height: 148px;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: crosshair;
+      border: 0.5px solid var(--border);
+    }
+    .sv-box canvas { width: 100%; height: 100%; display: block; }
+    .sv-thumb {
+      position: absolute;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      border: 2.5px solid #fff;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.45);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .hue-bar {
+      position: relative;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%);
+      cursor: pointer;
+      border: 0.5px solid var(--border);
+    }
+    .hue-thumb {
+      position: absolute;
+      top: 50%;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      border: 2.5px solid #fff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .swatch-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .hex-in {
+      width: 78px; height: 26px;
+      border-radius: 7px; border: 0.5px solid var(--border);
+      background: transparent; color: var(--fg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px; padding: 0 7px; outline: none;
+      user-select: text; -webkit-user-select: text;
+    }
+    .qdot {
+      width: 20px; height: 20px; border-radius: 50%;
+      border: 1.5px solid rgba(128,128,128,0.28); cursor: pointer;
+    }
+    .qdot.auto { background: linear-gradient(135deg, #ffffff 50%, #1e2028 50%); }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--fg-2);
+    }
+    .slider-row .lbl { width: 58px; flex-shrink: 0; }
+    .slider-row .val { width: 42px; text-align: right; font-variant-numeric: tabular-nums; color: var(--fg); font-weight: 600; }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+    }
+    .switch-row small { display: block; font-size: 11px; color: var(--fg-2); margin-top: 2px; }
+
+    .seg-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+    .seg-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    .seg {
+      height: 32px;
+      border-radius: 8px;
+      border: 0.5px solid var(--border);
+      background: transparent;
+      color: var(--fg-2);
+      font-size: 12px;
+      font-weight: 550;
+      cursor: pointer;
+    }
+    .seg:hover { background: var(--card-hover); color: var(--fg); }
+    .seg.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 650; }
+
+    /* Folder manager list */
+    .proj-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 0.5px solid var(--border);
+    }
+    .proj-name-in {
+      flex: 1;
+      height: 28px;
+      border-radius: 7px;
+      border: 0.5px solid var(--border);
+      background: transparent;
+      color: var(--fg);
+      font-size: 12.5px;
+      padding: 0 8px;
+      outline: none;
+      user-select: text; -webkit-user-select: text;
+    }
+    .btn {
+      height: 28px; padding: 0 12px; border-radius: 8px;
+      border: 0.5px solid var(--border); background: transparent;
+      color: var(--fg); font-size: 12px; font-weight: 550; cursor: pointer;
+    }
+    .btn:hover { background: var(--card-hover); }
+    .btn.pri { background: var(--accent); color: #fff; border: none; }
+    .btn.danger { color: #ef4444; }
+  </style>
+</head>
+<body>
+  <div class="layout" id="root"></div>
+
+  <script>
+    const SKINS = {
+      frost:      { name: '磨砂', swatch: 'linear-gradient(135deg,#e2e8f0,#94a3b8)', c1: '#ffffff', c2: '#cbd5e1', darkC1: '#12141a', darkC2: '#1e222e', opacity: 0.20, angle: 145, accent: '#6366f1' },
+      lavender:   { name: '紫霞冰蓝', swatch: 'linear-gradient(135deg,#d8b4fe,#bae6fd)', c1: '#c084fc', c2: '#7dd3fc', darkC1: '#581c87', darkC2: '#0c4a6e', opacity: 0.36, angle: 135, accent: '#8b5cf6' },
+      aurora:     { name: '极光紫粉', swatch: 'linear-gradient(135deg,#a78bfa,#f472b6)', c1: '#8b5cf6', c2: '#ec4899', darkC1: '#5b21b6', darkC2: '#9d174d', opacity: 0.26, angle: 135, accent: '#a855f7' },
+      diamist:    { name: '晴空雾蓝', swatch: 'linear-gradient(135deg,#38bdf8,#6366f1)', c1: '#38bdf8', c2: '#6366f1', darkC1: '#0c4a6e', darkC2: '#312e81', opacity: 0.25, angle: 150, accent: '#0ea5e9' },
+      sakura:     { name: '樱花奶霜', swatch: 'linear-gradient(135deg,#fbcfe8,#fed7aa)', c1: '#f472b6', c2: '#fdba74', darkC1: '#831843', darkC2: '#7c2d12', opacity: 0.30, angle: 130, accent: '#ec4899' },
+      sand:       { name: '落日琥珀', swatch: 'linear-gradient(135deg,#f59e0b,#fb7185)', c1: '#f59e0b', c2: '#fb7185', darkC1: '#78350f', darkC2: '#881337', opacity: 0.24, angle: 140, accent: '#d97706' },
+      matcha:     { name: '抹茶', swatch: 'linear-gradient(135deg,#34d399,#0d9488)', c1: '#34d399', c2: '#0d9488', darkC1: '#065f46', darkC2: '#115e59', opacity: 0.24, angle: 145, accent: '#10b981' },
+      obsidian:   { name: '暗夜', swatch: 'linear-gradient(135deg,#334155,#0f172a)', c1: '#334155', c2: '#0f172a', darkC1: '#090d16', darkC2: '#1e293b', opacity: 0.52, angle: 160, accent: '#94a3b8' },
+      liveAurora:    { name: '流光极光', live: true, swatch: 'linear-gradient(135deg,#818cf8,#c084fc,#38bdf8)', c1: '#818cf8', c2: '#38bdf8', darkC1: '#312e81', darkC2: '#0c4a6e', opacity: 0.38, angle: 125, accent: '#818cf8' },
+      liveNebula:    { name: '深海星云', live: true, swatch: 'linear-gradient(135deg,#0f172a,#4f46e5,#06b6d4)', c1: '#1e1b4b', c2: '#4338ca', darkC1: '#090d1a', darkC2: '#312e81', opacity: 0.56, angle: 135, accent: '#38bdf8' },
+      asciiKoiDark:  { name: '黑白锦鲤·暗', live: true, swatch: 'linear-gradient(135deg,#070709 52%,#ffffff 100%)', c1: '#070709', c2: '#0d0d11', darkC1: '#070709', darkC2: '#0d0d11', opacity: 0.90, angle: 160, accent: '#ffffff' },
+      asciiKoiLight: { name: '黑白锦鲤·白', live: true, swatch: 'linear-gradient(135deg,#fafafa 52%,#18181b 100%)', c1: '#fafafa', c2: '#f4f4f5', darkC1: '#fafafa', darkC2: '#f4f4f5', opacity: 0.92, angle: 160, accent: '#18181b' },
+    };
+
+    const TEXT_PRESETS = [
+      { color: '', name: '跟随系统' }, { color: '#f8fafc', name: '雪白' }, { color: '#18181b', name: '深炭' },
+      { color: '#c4b5fd', name: '柔紫' }, { color: '#7dd3fc', name: '冰蓝' }, { color: '#fde68a', name: '暖金' },
+      { color: '#86efac', name: '薄荷' }, { color: '#fda4af', name: '樱粉' },
+    ];
+    const BG_PRESETS = ['#6366f1','#ec4899','#0ea5e9','#10b981','#f59e0b','#a855f7','#f43f5e','#1e293b'];
+    const EDGES = [['left-outside','窗口左外侧'],['left-inside','窗口左内侧'],['right-outside','窗口右外侧'],['right-inside','窗口右内侧']];
+    const SORTS = [['recent','最近活跃'],['runningFirst','运行中优先'],['title','标题 A → Z'],['oldest','最早更新']];
+    const FILTERS = [['all','全部状态'],['running','仅运行中'],['starred','仅已星标'],['pinned','仅已置顶'],['today','今天活跃'],['week','近 7 天'],['archived','已归档']];
+    const FOLLOW_APPS = ['Antigravity', 'Codex', 'Claude', 'Cursor', 'Windsurf', 'Orca', 'Muse', 'Grok Bot', 'Terminal', 'iTerm2', 'Visual Studio Code', 'Zed'];
+    const DEFAULT_SPACE_SKINS = { agy: { skin: 'lavender' }, codex: { skin: 'diamist' }, claude: { skin: 'sakura' }, all: { skin: 'frost' } };
+
+    function hexToHsv(hex) {
+      let c = (hex || '#6366f1').replace('#', '');
+      if (c.length === 3) c = c.split('').map(x => x + x).join('');
+      const n = parseInt(c, 16);
+      const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+      let h = 0;
+      if (d !== 0) {
+        if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+        else if (max === g) h = ((b - r) / d + 2) * 60;
+        else h = ((r - g) / d + 4) * 60;
+      }
+      return { h, s: max === 0 ? 0 : d / max, v: max };
+    }
+    function hsvToHex(h, s, v) {
+      const c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c;
+      let r = 0, g = 0, b = 0;
+      if (h < 60)      { r = c; g = x; }
+      else if (h < 120){ r = x; g = c; }
+      else if (h < 180){ g = c; b = x; }
+      else if (h < 240){ g = x; b = c; }
+      else if (h < 300){ r = x; b = c; }
+      else             { r = c; b = x; }
+      const t = n => Math.round((n + m) * 255).toString(16).padStart(2, '0');
+      return '#' + t(r) + t(g) + t(b);
+    }
+    function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+    let state = {
+      tab: 'appearance', // appearance | icons | folders | window | filter
+      slot: 'c1',
+      hsv: { h: 239, s: 0.6, v: 0.95 },
+      prefs: {
+        skin: 'frost', customColor1: '', customColor2: '', customTextColor: '',
+        customOpacity: null, customAngle: 145, grain: true, frosted: true,
+        fontSize: 12, iconSize: 16, iconPack: 'none', sortBy: 'recent', filterBy: 'all',
+        projects: [], followMode: 'selected', followApps: ['Antigravity','Codex','Claude','Orca','Muse','Grok Bot'],
+        customAgents: [], customIcons: [], perSpaceSkin: false, spaceSkins: DEFAULT_SPACE_SKINS,
+        notifyOnComplete: true,
+        wallpaperEnabled: false, wallpaperName: '', wallpaperOpacity: 0.72, wallpaperBlur: 0, wallpaperFit: 'cover',
+        quotaEnabled: false, quotaPosition: 'bottom', quotaAgents: ['codex', 'claude', 'agy'],
+        claudeDailyBudgetM: 10, agyDailyBudget: 30,
+        savedSkins: [],
+      },
+      pinned: true,
+      snapEdge: 'left-outside',
+      launchAtLogin: false,
+      runningApps: [],
+      wallpaperDataUrl: '',
+    };
+
+    function send(action, payload = {}) {
+      window.webkit.messageHandlers.settingsBridge.postMessage({ action, ...payload });
+    }
+
+    function getSlotHex(slot) {
+      const p = state.prefs;
+      const skin = SKINS[p.skin] || SKINS.frost;
+      const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (slot === 'c1') return p.customColor1 || (isDark ? skin.darkC1 : skin.c1);
+      if (slot === 'c2') return p.customColor2 || (isDark ? skin.darkC2 : skin.c2);
+      return p.customTextColor || (isDark ? '#f2f4f8' : '#121418');
+    }
+
+    function syncHsv() { state.hsv = hexToHsv(getSlotHex(state.slot)); }
+
+    window.__initSettings = (data) => {
+      if (data.prefs) state.prefs = { ...state.prefs, ...data.prefs };
+      if (typeof data.pinned === 'boolean') state.pinned = data.pinned;
+      if (data.snapEdge) state.snapEdge = data.snapEdge;
+      if (typeof data.launchAtLogin === 'boolean') state.launchAtLogin = data.launchAtLogin;
+      if (Array.isArray(data.runningApps)) state.runningApps = data.runningApps;
+      if (typeof data.wallpaperDataUrl === 'string') state.wallpaperDataUrl = data.wallpaperDataUrl;
+      if (typeof data.tab === 'string' && data.tab) state.tab = data.tab;
+      syncHsv();
+      render();
+    };
+    window.__setWallpaper = (url) => {
+      state.wallpaperDataUrl = url || '';
+      render();
+    };
+
+    function pushPrefs(patch) {
+      Object.assign(state.prefs, patch);
+      send('updatePrefs', { patch });
+    }
+
+    function applyPickedHex(hex) {
+      if (state.slot === 'c1') pushPrefs({ customColor1: hex, customAccent: hex });
+      else if (state.slot === 'c2') pushPrefs({ customColor2: hex });
+      else pushPrefs({ customTextColor: hex });
+      updatePickerVisuals(hex);
+    }
+
+    function drawSvCanvas() {
+      const canvas = document.getElementById('sv-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.fillStyle = `hsl(${state.hsv.h}, 100%, 50%)`;
+      ctx.fillRect(0, 0, w, h);
+      const gw = ctx.createLinearGradient(0, 0, w, 0);
+      gw.addColorStop(0, '#fff'); gw.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gw; ctx.fillRect(0, 0, w, h);
+      const gb = ctx.createLinearGradient(0, 0, 0, h);
+      gb.addColorStop(0, 'rgba(0,0,0,0)'); gb.addColorStop(1, '#000');
+      ctx.fillStyle = gb; ctx.fillRect(0, 0, w, h);
+    }
+
+    function updatePickerVisuals(hex) {
+      const svT = document.getElementById('sv-thumb'), hT = document.getElementById('hue-thumb'), hexIn = document.getElementById('hex-in');
+      if (svT) { svT.style.left = (state.hsv.s * 100) + '%'; svT.style.top = ((1 - state.hsv.v) * 100) + '%'; svT.style.background = hex; }
+      if (hT) { hT.style.left = ((state.hsv.h / 360) * 100) + '%'; hT.style.background = `hsl(${state.hsv.h}, 100%, 50%)`; }
+      if (hexIn && document.activeElement !== hexIn) hexIn.value = hex;
+      const dot = document.querySelector(`.slot-btn[data-slot="${state.slot}"] .slot-dot`);
+      if (dot) dot.style.background = hex;
+    }
+
+    function renderMain() {
+      const p = state.prefs;
+      const skin = SKINS[p.skin] || SKINS.frost;
+      const curOp = typeof p.customOpacity === 'number' ? p.customOpacity : skin.opacity;
+      const curAng = typeof p.customAngle === 'number' ? p.customAngle : skin.angle;
+      const curFs = typeof p.fontSize === 'number' ? p.fontSize : 12;
+      const curIsz = typeof p.iconSize === 'number' ? p.iconSize : 16;
+      const curPack = p.iconPack || 'none';
+      const activeHex = getSlotHex(state.slot);
+
+      if (state.tab === 'appearance') {
+        const wpOp = typeof p.wallpaperOpacity === 'number' ? p.wallpaperOpacity : 0.72;
+        const wpBlur = typeof p.wallpaperBlur === 'number' ? p.wallpaperBlur : 0;
+        const wpFit = p.wallpaperFit === 'contain' ? 'contain' : 'cover';
+        const hasWp = Boolean(state.wallpaperDataUrl);
+        return `
+          <div><h1 class="page-title">外观、皮肤与壁纸</h1><p class="page-sub">10 套精选预制皮肤（含动态流光），支持上传任意图片 / GIF 动图做侧边栏壁纸</p></div>
+          <div class="card">
+            <div class="card-title">预制皮肤（10 套精选）</div>
+            <div class="skin-grid">
+              ${Object.entries(SKINS).map(([k, sk]) => `
+                <button class="skin-btn ${p.skin===k && !p.customColor1 ? 'sel' : ''}" data-sk="${k}">
+                  ${sk.live ? '<span class="skin-badge">动</span>' : ''}
+                  <span class="skin-dot" style="background:${sk.swatch}"></span>
+                  <span>${sk.name}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>我的自定义皮肤方案 & 分享码</span>
+              <div style="display:flex;gap:6px;">
+                <button class="btn" id="copy-theme-code">复制皮肤码</button>
+                <button class="btn" id="import-theme-code">导入皮肤码</button>
+                <button class="btn pri" id="save-my-skin">＋ 保存当前方案</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+              ${(p.savedSkins || []).length ? (p.savedSkins || []).map((ms, i) => `
+                <div style="display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:9px;border:0.5px solid var(--border);cursor:pointer;" class="my-skin-chip" data-ms="${i}">
+                  <span style="width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,${esc(ms.c1||'#6366f1')},${esc(ms.c2||'#ec4899')});border:0.5px solid rgba(128,128,128,0.3);"></span>
+                  <span style="font-size:11.5px;font-weight:550;">${esc(ms.name)}</span>
+                  <button class="btn danger del-ms" data-msdel="${i}" style="height:18px;padding:0 5px;font-size:10px;">✕</button>
+                </div>
+              `).join('') : `<span style="font-size:11.5px;color:var(--fg-3);">调好满意的配色后点「保存当前方案」，或通过「复制 / 导入皮肤码」分享给朋友。</span>`}
+            </div>
+            <div id="theme-code-box" style="display:none;margin-top:4px;gap:6px;">
+              <input class="proj-name-in" id="theme-code-in" placeholder="粘贴 SIDEDECK-THEME:... 皮肤码后点应用" />
+              <button class="btn pri" id="apply-theme-code">应用</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>DIY 图片 / GIF 动图壁纸</span>
+              <div style="display:flex;gap:6px;">
+                ${hasWp ? `<button class="btn danger" id="wp-clear">移除壁纸</button>` : ''}
+                <button class="btn pri" id="wp-pick">＋ 上传图片 / GIF</button>
+              </div>
+            </div>
+            ${hasWp ? `
+              <div class="wp-preview">
+                <div class="wp-thumb" style="background-image:url('${state.wallpaperDataUrl}')"></div>
+                <div style="flex:1;min-width:0;">
+                  <div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.wallpaperName || '已导入壁纸')}</div>
+                  <div style="font-size:11px;color:var(--fg-2);margin-top:2px;">支持静态图与 GIF 动图实时渲染</div>
+                </div>
+                <input type="checkbox" id="wp-on" ${p.wallpaperEnabled!==false?'checked':''} title="启用/暂停壁纸" />
+              </div>
+              <div class="slider-row"><span class="lbl">壁纸浓度</span><input type="range" id="wp-op" min="0.1" max="1" step="0.02" value="${wpOp}" /><span class="val" id="wp-op-v">${Math.round(wpOp*100)}%</span></div>
+              <div class="slider-row"><span class="lbl">柔化模糊</span><input type="range" id="wp-blur" min="0" max="24" step="1" value="${wpBlur}" /><span class="val" id="wp-blur-v">${wpBlur}px</span></div>
+              <div class="seg-grid-2">
+                <button class="seg ${wpFit==='cover'?'on':''}" data-wpfit="cover">等比铺满 (Cover)</button>
+                <button class="seg ${wpFit==='contain'?'on':''}" data-wpfit="contain">完整显示 (Contain)</button>
+              </div>
+            ` : `<div style="font-size:11.5px;color:var(--fg-3);">上传本地 PNG / JPG / GIF 动图 / WebP 作为侧边栏专属壁纸，搭配上方渐变与毛玻璃自由叠色。</div>`}
+          </div>
+
+          <div class="card">
+            <div class="slot-tabs">
+              <button class="slot-btn ${state.slot==='c1'?'on':''}" data-slot="c1"><span class="slot-dot" style="background:${getSlotHex('c1')}"></span>背景主色</button>
+              <button class="slot-btn ${state.slot==='c2'?'on':''}" data-slot="c2"><span class="slot-dot" style="background:${getSlotHex('c2')}"></span>背景副色</button>
+              <button class="slot-btn ${state.slot==='text'?'on':''}" data-slot="text"><span class="slot-dot" style="background:${getSlotHex('text')}"></span>文字颜色</button>
+            </div>
+            <div class="sv-box" id="sv-box"><canvas id="sv-canvas" width="440" height="160"></canvas><div class="sv-thumb" id="sv-thumb"></div></div>
+            <div class="hue-bar" id="hue-bar"><div class="hue-thumb" id="hue-thumb"></div></div>
+            <div class="swatch-bar">
+              <input class="hex-in" id="hex-in" value="${activeHex}" maxlength="7" />
+              ${state.slot === 'text' ? TEXT_PRESETS.map(tp => `
+                <button class="qdot ${tp.color===''?'auto':''}" data-qcol="${tp.color}" title="${tp.name}" style="${tp.color?'background:'+tp.color:''}"></button>
+              `).join('') : BG_PRESETS.map(c => `<button class="qdot" data-qcol="${c}" title="${c}" style="background:${c}"></button>`).join('')}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="slider-row"><span class="lbl">背景浓淡</span><input type="range" id="op" min="0.04" max="0.85" step="0.02" value="${curOp}" /><span class="val" id="op-v">${Math.round(curOp*100)}%</span></div>
+            <div class="slider-row"><span class="lbl">渐变角度</span><input type="range" id="ang" min="0" max="360" step="5" value="${curAng}" /><span class="val" id="ang-v">${curAng}°</span></div>
+            <div class="switch-row">
+              <div><strong>原生毛玻璃质感</strong><small>关闭后切换为高对比度纯实色背景</small></div>
+              <input type="checkbox" id="frosted" ${p.frosted!==false?'checked':''} />
+            </div>
+            <div class="switch-row">
+              <div><strong>按空间独立皮肤配色</strong><small>切换 AGY / Codex / Claude 时自动切换专属氛围色</small></div>
+              <input type="checkbox" id="per-space" ${p.perSpaceSkin?'checked':''} />
+            </div>
+            <div class="switch-row">
+              <div><strong>磨砂微颗粒</strong><small>在背景上叠加细腻纸感噪点</small></div>
+              <input type="checkbox" id="grain" ${p.grain!==false?'checked':''} />
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.tab === 'extensions') {
+        const qOn = Boolean(p.quotaEnabled);
+        const qPos = p.quotaPosition === 'top' ? 'top' : 'bottom';
+        const qAgents = Array.isArray(p.quotaAgents) && p.quotaAgents.length ? p.quotaAgents : ['codex', 'claude', 'agy'];
+        const claudeBudgetM = typeof p.claudeDailyBudgetM === 'number' ? p.claudeDailyBudgetM : 10;
+        const agyBudget = typeof p.agyDailyBudget === 'number' ? p.agyDailyBudget : 30;
+        return `
+          <div><h1 class="page-title">扩展功能</h1><p class="page-sub">按需手动开启进阶扩展模块，未开启时零占用、保持侧边栏极简</p></div>
+          <div class="card">
+            <div class="switch-row">
+              <div>
+                <strong>Agent 额度与用量监控</strong>
+                <small>纯本地只读统计（Codex 实时 5h 窗口额度 + 重置倒计时、Claude 今日 Token、AGY 今日活跃）</small>
+              </div>
+              <input type="checkbox" id="quota-on" ${qOn?'checked':''} />
+            </div>
+          </div>
+          ${qOn ? `
+            <div class="card">
+              <div class="card-title">面板显示位置</div>
+              <div class="seg-grid-2">
+                <button class="seg ${qPos==='top'?'on':''}" data-qpos="top">放在顶部（搜索栏下方）</button>
+                <button class="seg ${qPos==='bottom'?'on':''}" data-qpos="bottom">放在底部（空间栏上方）</button>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-title">显示哪些 Agent</div>
+              <div class="seg-grid">
+                <button class="seg ${qAgents.includes('codex')?'on':''}" data-qag="codex">${qAgents.includes('codex')?'✓ ':''}Codex (5h额度)</button>
+                <button class="seg ${qAgents.includes('claude')?'on':''}" data-qag="claude">${qAgents.includes('claude')?'✓ ':''}Claude (Token)</button>
+                <button class="seg ${qAgents.includes('agy')?'on':''}" data-qag="agy">${qAgents.includes('agy')?'✓ ':''}Antigravity</button>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-title">参考日预算（用于进度条比例）</div>
+              <div class="slider-row"><span class="lbl">Claude</span><input type="range" id="cl-bud" min="1" max="50" step="1" value="${claudeBudgetM}" /><span class="val" id="cl-bud-v">${claudeBudgetM}M</span></div>
+              <div class="slider-row"><span class="lbl">AGY</span><input type="range" id="agy-bud" min="5" max="100" step="5" value="${agyBudget}" /><span class="val" id="agy-bud-v">${agyBudget}次</span></div>
+            </div>
+          ` : ''}
+        `;
+      }
+
+      if (state.tab === 'icons') {
+        return `
+          <div><h1 class="page-title">图标与字号</h1><p class="page-sub">控制会话默认图标风格、字体大小与图标尺寸（右键单条会话可独立换图标）</p></div>
+          <div class="card">
+            <div class="card-title">会话默认图标风格（文件夹始终保留图标）</div>
+            <div class="seg-grid">
+              <button class="seg ${curPack==='none'?'on':''}" data-pack="none">无图标（仅星标）</button>
+              <button class="seg ${curPack==='solar'?'on':''}" data-pack="solar">磨砂双色</button>
+              <button class="seg ${curPack==='phosphor'?'on':''}" data-pack="phosphor">简约线条</button>
+              <button class="seg ${curPack==='mingcute'?'on':''}" data-pack="mingcute">圆润平面</button>
+              <button class="seg ${curPack==='fluentEmoji'?'on':''}" data-pack="fluentEmoji">彩色插画</button>
+              <button class="seg ${curPack==='emoji'?'on':''}" data-pack="emoji">Emoji</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">排版尺寸</div>
+            <div class="slider-row"><span class="lbl">文字字号</span><input type="range" id="fs" min="10.5" max="15" step="0.5" value="${curFs}" /><span class="val" id="fs-v">${curFs}px</span></div>
+            <div class="slider-row"><span class="lbl">图标大小</span><input type="range" id="isz" min="12" max="22" step="1" value="${curIsz}" /><span class="val" id="isz-v">${curIsz}px</span></div>
+            <div class="switch-row">
+              <div><strong>图标阵显示下方名称</strong><small>在顶部图标方块下方显示文件夹或会话名称（也可右键图标快捷切换）</small></div>
+              <input type="checkbox" id="show-lbl" ${p.showTileLabels?'checked':''} />
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">
+              <span>自定义本地图标（PNG / SVG / GIF 动图）</span>
+              <button class="btn pri" id="import-ico-btn">＋ 导入本地图标</button>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              ${(p.customIcons || []).length ? (p.customIcons || []).map((ci, i) => `
+                <div style="display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;border:0.5px solid var(--border);">
+                  <img src="${ci.dataUrl}" style="width:18px;height:18px;object-fit:contain;border-radius:3px;" />
+                  <span style="font-size:11px;">${esc(ci.name)}</span>
+                  <button class="btn danger del-ci" data-ci="${i}" style="height:20px;padding:0 5px;font-size:10px;">✕</button>
+                </div>
+              `).join('') : `<span style="font-size:11.5px;color:var(--fg-3);">导入后会在右键图标选择器的「我的」标签中出现</span>`}
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.tab === 'agents') {
+        const follows = Array.isArray(p.followApps) && p.followApps.length ? p.followApps : ['Antigravity','Codex','Claude','Orca','Muse','Grok Bot'];
+        const customs = Array.isArray(p.customAgents) ? p.customAgents : [];
+        return `
+          <div><h1 class="page-title">多 Agent 接入与跟随</h1><p class="page-sub">勾选需要自动跟随吸附的桌面 AI 应用，或添加任意自定义 Agent 会话目录</p></div>
+          <div class="card">
+            <div class="card-title">自动跟随的桌面应用（切到其他软件自动隐藏）</div>
+            <div class="seg-grid">
+              ${FOLLOW_APPS.map(app => {
+                const on = follows.includes(app);
+                return `<button class="seg ${on?'on':''}" data-fapp="${esc(app)}">${on?'✓ ':''}${esc(app)}</button>`;
+              }).join('')}
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">
+              <span>自定义 Agent 会话目录（如 Pi / Orca / Muse / GrokBot）</span>
+              <button class="btn pri" id="add-agent-btn">＋ 添加 Agent</button>
+            </div>
+            <div style="font-size:11px;color:var(--fg-2);">已内置自动扫描：Antigravity、Codex、Claude Code、Pi (~/.pi/agent/sessions)、Orca、Muse、Grok Bot。你也可以补充自定义路径：</div>
+            ${customs.map((ca, idx) => `
+              <div class="proj-row" data-aidx="${idx}">
+                <input class="proj-name-in a-name" value="${esc(ca.name)}" placeholder="名称" style="max-width:95px;" />
+                <input class="proj-name-in a-path" value="${esc(ca.path)}" placeholder="~/.pi/agent/sessions" />
+                <input class="proj-name-in a-app" value="${esc(ca.appName||'')}" placeholder="App名" style="max-width:85px;" />
+                <button class="btn danger a-del">删除</button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      if (state.tab === 'folders') {
+        const projs = Array.isArray(p.projects) ? p.projects : [];
+        const hiddenCats = Array.isArray(p.hiddenCategories) ? p.hiddenCategories : [];
+        const catNames = { design: '设计与交互', dev: '开发与代码', research: '调研与评审', docs: '策划与文档' };
+        return `
+          <div><h1 class="page-title">项目文件夹</h1><p class="page-sub">管理你的项目文件夹与 AI 自动分类开关，侧边栏可直接拖拽会话进入</p></div>
+          <div class="card">
+            <div class="switch-row">
+              <div><strong>AI 自动分类文件夹</strong><small>关闭后不再自动分「设计与交互 / 开发与代码」等，仅保留你自己的文件夹</small></div>
+              <input type="checkbox" id="auto-cat-chk" ${p.autoCategorize!==false?'checked':''} />
+            </div>
+            ${hiddenCats.length ? `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px;border-top:0.5px solid var(--border);">
+                <span style="font-size:11.5px;color:var(--fg-2);">已移除 ${hiddenCats.length} 个自动分类：${hiddenCats.map(id => esc(catNames[id] || id.replace(/^proj:/,'项目 '))).join('、')}</span>
+                <button class="btn" id="restore-cats">全部恢复</button>
+              </div>
+            ` : ''}
+          </div>
+          <div class="card">
+            <div class="card-title">
+              <span>自定义项目文件夹 (${projs.length})</span>
+              <button class="btn pri" id="add-proj-btn">＋ 新建文件夹</button>
+            </div>
+            ${projs.length ? projs.map((pr, idx) => `
+              <div class="proj-row" data-pidx="${idx}">
+                <input type="color" class="p-col" value="${esc(pr.color || '#6366f1')}" style="width:24px;height:24px;border:none;background:none;cursor:pointer;padding:0;" title="文件夹与内部文字颜色" />
+                <input class="proj-name-in p-name" value="${esc(pr.name)}" />
+                <button class="btn danger p-del">删除</button>
+              </div>
+            `).join('') : `<div style="font-size:12px;color:var(--fg-3);padding:8px 2px;">还没有自定义项目文件夹，点右上角「新建文件夹」创建一个吧。</div>`}
+          </div>
+        `;
+      }
+
+      if (state.tab === 'window') {
+        const fMode = p.followMode === 'all' ? 'all' : 'selected';
+        const follows = Array.isArray(p.followApps) && p.followApps.length ? p.followApps : ['Antigravity','Codex','Claude','Orca','Muse','Grok Bot'];
+        const extraCustomApps = follows.filter(a => !FOLLOW_APPS.includes(a));
+        const runningExtra = (state.runningApps || []).filter(a => !FOLLOW_APPS.includes(a) && !extraCustomApps.includes(a));
+        return `
+          <div><h1 class="page-title">窗口吸附与跟随</h1><p class="page-sub">自由控制侧边栏仅跟随指定软件，或在全部软件下始终可见</p></div>
+          <div class="card">
+            <div class="card-title">显示与跟随模式</div>
+            <div class="seg-grid-2">
+              <button class="seg ${fMode==='selected'?'on':''}" data-fmode="selected">仅跟随指定软件</button>
+              <button class="seg ${fMode==='all'?'on':''}" data-fmode="all">全部跟随（始终显示）</button>
+            </div>
+            ${fMode === 'selected' ? `
+              <div style="font-size:11px;color:var(--fg-2);margin-top:2px;">常用 AI 与开发软件（点击勾选 / 取消）：</div>
+              <div class="app-chip-wrap">
+                ${[...FOLLOW_APPS, ...extraCustomApps].map(app => {
+                  const on = follows.includes(app);
+                  return `<button class="app-chip ${on?'on':''}" data-fapp="${esc(app)}">${on?'✓ ':''}${esc(app)}</button>`;
+                }).join('')}
+              </div>
+              ${runningExtra.length ? `
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px;">
+                  <span style="font-size:11px;color:var(--fg-2);">当前正在运行的其他软件（点击一键加入）：</span>
+                  <button class="btn" id="ref-apps" style="height:22px;padding:0 8px;font-size:10.5px;">刷新列表</button>
+                </div>
+                <div class="app-chip-wrap">
+                  ${runningExtra.map(app => `<button class="app-chip" data-fapp="${esc(app)}">＋ ${esc(app)}</button>`).join('')}
+                </div>
+              ` : ''}
+              <div style="display:flex;gap:6px;margin-top:4px;">
+                <input class="proj-name-in" id="custom-app-in" placeholder="输入任意 macOS 软件名（如 Safari、Slack、WeChat）" />
+                <button class="btn pri" id="add-fapp-btn">添加</button>
+              </div>
+            ` : `<div style="font-size:11.5px;color:var(--fg-2);">当前处于「全部跟随」模式：无论切换到哪个软件，SideDeck 都会保持可见并智能吸附。</div>`}
+          </div>
+          <div class="card">
+            <div class="card-title">无缝贴附方位（0px 零缝隙）</div>
+            <div class="seg-grid-2">
+              ${EDGES.map(([k, lbl]) => `<button class="seg ${state.pinned && state.snapEdge===k?'on':''}" data-edge="${k}">${lbl}</button>`).join('')}
+            </div>
+            <div style="margin-top:4px;">
+              <button class="btn" id="unpin-btn">${state.pinned ? '取消吸附（改为自由悬浮）' : '重新吸附到目标窗口'}</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">系统与快捷键</div>
+            <div class="switch-row">
+              <div><strong>收起时边缘轻触自动滑出</strong><small>收成极窄图标条后，鼠标贴近屏幕左右边缘自动滑出，移开自动收回（适合小屏）</small></div>
+              <input type="checkbox" id="edge-hover-chk" ${p.edgeHoverReveal?'checked':''} />
+            </div>
+            <div class="switch-row">
+              <div><strong>任务完成系统通知</strong><small>Agent 运行结束时发送 macOS 轻通知并在会话旁显示蓝点</small></div>
+              <input type="checkbox" id="notify-chk" ${p.notifyOnComplete!==false?'checked':''} />
+            </div>
+            <div class="switch-row">
+              <div><strong>登录 macOS 时自动启动</strong><small>开机自动运行并常驻顶部菜单栏</small></div>
+              <input type="checkbox" id="login-chk" ${state.launchAtLogin?'checked':''} />
+            </div>
+            <div class="switch-row">
+              <div><strong>全局快捷键</strong><small>⌥⌘S 收起 · ⌥⌘K 搜索 · ⌥⌘P 命令面板 · ⌥⌘D 置顶 · ⌥⌘1~8 秒切图标阵</small></div>
+              <button class="btn" id="replay-hello">重播 Hello 动画</button>
+            </div>
+            <div class="switch-row" style="padding-top:6px;border-top:0.5px solid var(--border);">
+              <div><strong>配置备份与还原</strong><small>一键导出/导入全部文件夹、皮肤、自定义图标与偏好设置（.sidedeck）</small></div>
+              <div style="display:flex;gap:6px;">
+                <button class="btn" id="exp-bk">导出备份</button>
+                <button class="btn" id="imp-bk">导入还原</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // filter tab
+      return `
+        <div><h1 class="page-title">排序与筛选</h1><p class="page-sub">设置会话列表的默认排序规则与状态过滤</p></div>
+        <div class="card">
+          <div class="card-title">排序方式</div>
+          <div class="seg-grid-2">
+            ${SORTS.map(([k, lbl]) => `<button class="seg ${(p.sortBy||'recent')===k?'on':''}" data-sort="${k}">${lbl}</button>`).join('')}
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">状态筛选</div>
+          <div class="seg-grid">
+            ${FILTERS.map(([k, lbl]) => `<button class="seg ${(p.filterBy||'all')===k?'on':''}" data-flt="${k}">${lbl}</button>`).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const root = document.getElementById('root');
+      root.innerHTML = `
+        <aside class="nav">
+          <div class="nav-brand">SideDeck</div>
+          <button class="nav-item ${state.tab==='appearance'?'on':''}" data-tab="appearance"><svg viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".7" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".7" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".7" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13a1.64 1.64 0 0 1 1.23-2.79h2c3.05 0 5.56-2.5 5.56-5.55C22 6.01 17.46 2 12 2z"/></svg>外观与壁纸</button>
+          <button class="nav-item ${state.tab==='icons'?'on':''}" data-tab="icons"><svg viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></svg>图标与排版</button>
+          <button class="nav-item ${state.tab==='extensions'?'on':''}" data-tab="extensions"><svg viewBox="0 0 24 24"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48 2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48 2.83-2.83"/></svg>扩展功能</button>
+          <button class="nav-item ${state.tab==='window'?'on':''}" data-tab="window"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>窗口与跟随</button>
+          <button class="nav-item ${state.tab==='folders'?'on':''}" data-tab="folders"><svg viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>项目文件夹</button>
+          <button class="nav-item ${state.tab==='agents'?'on':''}" data-tab="agents"><svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>Agent 接入</button>
+          <button class="nav-item ${state.tab==='filter'?'on':''}" data-tab="filter"><svg viewBox="0 0 24 24"><line x1="4" x2="20" y1="6" y2="6"/><line x1="7" x2="17" y1="12" y2="12"/><line x1="10" x2="14" y1="18" y2="18"/></svg>排序与筛选</button>
+          <div class="nav-foot">
+            <button class="btn" id="reset-all" style="width:100%;">恢复默认设置</button>
+          </div>
+        </aside>
+        <section class="main">${renderMain()}</section>
+      `;
+
+      root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+        state.tab = b.dataset.tab;
+        render();
+      });
+
+      root.querySelector('#reset-all').onclick = () => {
+        pushPrefs({ skin:'frost', customColor1:'', customColor2:'', customTextColor:'', customOpacity:null, customAngle:145, customAccent:'', fontSize:12, iconSize:16, iconPack:'none', sortBy:'recent', filterBy:'all', grain:true, frosted:true });
+        syncHsv();
+        render();
+      };
+
+      // Bind Appearance controls
+      if (state.tab === 'appearance') {
+        drawSvCanvas();
+        updatePickerVisuals(getSlotHex(state.slot));
+
+        const svBox = root.querySelector('#sv-box');
+        const handleSv = (e) => {
+          const r = svBox.getBoundingClientRect();
+          state.hsv.s = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+          state.hsv.v = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+          applyPickedHex(hsvToHex(state.hsv.h, state.hsv.s, state.hsv.v));
+        };
+        svBox.onmousedown = (e) => {
+          handleSv(e);
+          const mv = (ev) => handleSv(ev);
+          const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); };
+          window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
+        };
+
+        const hueBar = root.querySelector('#hue-bar');
+        const handleHue = (e) => {
+          const r = hueBar.getBoundingClientRect();
+          state.hsv.h = Math.max(0, Math.min(359, ((e.clientX - r.left) / r.width) * 360));
+          drawSvCanvas();
+          applyPickedHex(hsvToHex(state.hsv.h, state.hsv.s, state.hsv.v));
+        };
+        hueBar.onmousedown = (e) => {
+          handleHue(e);
+          const mv = (ev) => handleHue(ev);
+          const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); };
+          window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
+        };
+
+        root.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => { state.slot = b.dataset.slot; syncHsv(); render(); });
+        root.querySelector('#hex-in').oninput = (e) => {
+          const v = e.target.value.trim();
+          if (/^#[0-9a-fA-F]{6}$/.test(v)) { state.hsv = hexToHsv(v); drawSvCanvas(); applyPickedHex(v); }
+        };
+        root.querySelectorAll('[data-qcol]').forEach(b => b.onclick = () => {
+          const col = b.dataset.qcol;
+          if (state.slot === 'text' && col === '') { pushPrefs({ customTextColor: '' }); syncHsv(); render(); return; }
+          state.hsv = hexToHsv(col); drawSvCanvas(); applyPickedHex(col);
+        });
+        root.querySelectorAll('[data-sk]').forEach(b => b.onclick = () => {
+          pushPrefs({ skin: b.dataset.sk, customColor1: '', customColor2: '', customOpacity: null, customAngle: SKINS[b.dataset.sk].angle, customAccent: '' });
+          syncHsv(); render();
+        });
+        root.querySelector('#op').oninput = (e) => { const v = parseFloat(e.target.value); root.querySelector('#op-v').textContent = Math.round(v*100)+'%'; pushPrefs({ customOpacity: v }); };
+        root.querySelector('#ang').oninput = (e) => { const v = parseInt(e.target.value,10); root.querySelector('#ang-v').textContent = v+'°'; pushPrefs({ customAngle: v }); };
+        root.querySelector('#frosted').onchange = (e) => pushPrefs({ frosted: e.target.checked });
+        root.querySelector('#per-space').onchange = (e) => pushPrefs({ perSpaceSkin: e.target.checked, spaceSkins: state.prefs.spaceSkins || DEFAULT_SPACE_SKINS });
+        root.querySelector('#grain').onchange = (e) => pushPrefs({ grain: e.target.checked });
+        root.querySelector('#wp-pick')?.addEventListener('click', () => send('pickWallpaper'));
+        root.querySelector('#wp-clear')?.addEventListener('click', () => send('clearWallpaper'));
+        root.querySelector('#save-my-skin')?.addEventListener('click', () => {
+          const cur = state.prefs;
+          const list = [...(cur.savedSkins || [])];
+          const c1 = getSlotHex('c1'), c2 = getSlotHex('c2');
+          list.push({
+            name: '方案 ' + (list.length + 1),
+            skin: cur.skin || 'frost',
+            c1, c2,
+            textColor: cur.customTextColor || '',
+            opacity: typeof cur.customOpacity === 'number' ? cur.customOpacity : (SKINS[cur.skin]?.opacity ?? 0.24),
+            angle: typeof cur.customAngle === 'number' ? cur.customAngle : 145,
+            frosted: cur.frosted !== false,
+            grain: cur.grain !== false,
+          });
+          pushPrefs({ savedSkins: list });
+          render();
+        });
+        root.querySelectorAll('.my-skin-chip').forEach(el => el.onclick = (e) => {
+          if (e.target.closest('.del-ms')) return;
+          const ms = (state.prefs.savedSkins || [])[parseInt(el.dataset.ms, 10)];
+          if (!ms) return;
+          pushPrefs({
+            skin: ms.skin || 'frost',
+            customColor1: ms.c1 || '',
+            customColor2: ms.c2 || '',
+            customAccent: ms.c1 || '',
+            customTextColor: ms.textColor || '',
+            customOpacity: ms.opacity,
+            customAngle: ms.angle,
+            frosted: ms.frosted !== false,
+            grain: ms.grain !== false,
+          });
+          syncHsv();
+          render();
+        });
+        root.querySelectorAll('.del-ms').forEach(b => b.onclick = (e) => {
+          e.stopPropagation();
+          const idx = parseInt(b.dataset.msdel, 10);
+          pushPrefs({ savedSkins: (state.prefs.savedSkins || []).filter((_, i) => i !== idx) });
+          render();
+        });
+        root.querySelector('#copy-theme-code')?.addEventListener('click', () => {
+          const cur = state.prefs;
+          const obj = {
+            skin: cur.skin || 'frost',
+            c1: getSlotHex('c1'),
+            c2: getSlotHex('c2'),
+            text: cur.customTextColor || '',
+            op: typeof cur.customOpacity === 'number' ? cur.customOpacity : (SKINS[cur.skin]?.opacity ?? 0.24),
+            ang: typeof cur.customAngle === 'number' ? cur.customAngle : 145,
+            frosted: cur.frosted !== false,
+            grain: cur.grain !== false,
+          };
+          const code = 'SIDEDECK-THEME:' + btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+          navigator.clipboard?.writeText(code).catch(() => {});
+          const btn = root.querySelector('#copy-theme-code');
+          if (btn) { btn.textContent = '已复制 ✓'; setTimeout(() => { btn.textContent = '复制皮肤码'; }, 1600); }
+        });
+        root.querySelector('#import-theme-code')?.addEventListener('click', () => {
+          const box = root.querySelector('#theme-code-box');
+          if (box) { box.style.display = box.style.display === 'flex' ? 'none' : 'flex'; box.querySelector('input')?.focus(); }
+        });
+        root.querySelector('#apply-theme-code')?.addEventListener('click', () => {
+          const raw = (root.querySelector('#theme-code-in')?.value || '').trim();
+          const b64 = raw.replace(/^SIDEDECK-THEME:/i, '');
+          try {
+            const obj = JSON.parse(decodeURIComponent(escape(atob(b64))));
+            pushPrefs({
+              skin: obj.skin || 'frost',
+              customColor1: obj.c1 || '',
+              customColor2: obj.c2 || '',
+              customAccent: obj.c1 || '',
+              customTextColor: obj.text || '',
+              customOpacity: typeof obj.op === 'number' ? obj.op : 0.24,
+              customAngle: typeof obj.ang === 'number' ? obj.ang : 145,
+              frosted: obj.frosted !== false,
+              grain: obj.grain !== false,
+            });
+            syncHsv();
+            render();
+          } catch {}
+        });
+        root.querySelector('#wp-on')?.addEventListener('change', (e) => pushPrefs({ wallpaperEnabled: e.target.checked }));
+        root.querySelector('#wp-op')?.addEventListener('input', (e) => {
+          const v = parseFloat(e.target.value);
+          root.querySelector('#wp-op-v').textContent = Math.round(v * 100) + '%';
+          pushPrefs({ wallpaperOpacity: v });
+        });
+        root.querySelector('#wp-blur')?.addEventListener('input', (e) => {
+          const v = parseInt(e.target.value, 10);
+          root.querySelector('#wp-blur-v').textContent = v + 'px';
+          pushPrefs({ wallpaperBlur: v });
+        });
+        root.querySelectorAll('[data-wpfit]').forEach(b => b.onclick = () => { pushPrefs({ wallpaperFit: b.dataset.wpfit }); render(); });
+      }
+
+      if (state.tab === 'extensions') {
+        root.querySelector('#quota-on').onchange = (e) => { pushPrefs({ quotaEnabled: e.target.checked }); render(); };
+        root.querySelectorAll('[data-qpos]').forEach(b => b.onclick = () => { pushPrefs({ quotaPosition: b.dataset.qpos }); render(); });
+        root.querySelectorAll('[data-qag]').forEach(b => b.onclick = () => {
+          const cur = new Set(Array.isArray(state.prefs.quotaAgents) && state.prefs.quotaAgents.length ? state.prefs.quotaAgents : ['codex', 'claude', 'agy']);
+          if (cur.has(b.dataset.qag)) cur.delete(b.dataset.qag); else cur.add(b.dataset.qag);
+          if (cur.size === 0) cur.add('codex');
+          pushPrefs({ quotaAgents: [...cur] });
+          render();
+        });
+        root.querySelector('#cl-bud')?.addEventListener('input', (e) => {
+          const v = parseInt(e.target.value, 10);
+          root.querySelector('#cl-bud-v').textContent = v + 'M';
+          pushPrefs({ claudeDailyBudgetM: v });
+        });
+        root.querySelector('#agy-bud')?.addEventListener('input', (e) => {
+          const v = parseInt(e.target.value, 10);
+          root.querySelector('#agy-bud-v').textContent = v + '次';
+          pushPrefs({ agyDailyBudget: v });
+        });
+      }
+
+      if (state.tab === 'icons') {
+        root.querySelectorAll('[data-pack]').forEach(b => b.onclick = () => { pushPrefs({ iconPack: b.dataset.pack }); render(); });
+        root.querySelector('#fs').oninput = (e) => { const v = parseFloat(e.target.value); root.querySelector('#fs-v').textContent = v+'px'; pushPrefs({ fontSize: v }); };
+        root.querySelector('#isz').oninput = (e) => { const v = parseInt(e.target.value,10); root.querySelector('#isz-v').textContent = v+'px'; pushPrefs({ iconSize: v }); };
+        root.querySelector('#show-lbl').onchange = (e) => pushPrefs({ showTileLabels: e.target.checked });
+        root.querySelector('#import-ico-btn').onclick = () => send('pickCustomIcon');
+        root.querySelectorAll('.del-ci').forEach(b => b.onclick = () => {
+          const i = parseInt(b.dataset.ci, 10);
+          const next = (state.prefs.customIcons || []).filter((_, idx) => idx !== i);
+          pushPrefs({ customIcons: next });
+          render();
+        });
+      }
+
+      if (state.tab === 'agents') {
+        root.querySelectorAll('[data-fapp]').forEach(b => b.onclick = () => {
+          const app = b.dataset.fapp;
+          const cur = new Set(Array.isArray(state.prefs.followApps) && state.prefs.followApps.length ? state.prefs.followApps : ['Antigravity','Codex','Claude','Orca','Muse','Grok Bot']);
+          if (cur.has(app)) cur.delete(app); else cur.add(app);
+          if (cur.size === 0) cur.add('Antigravity');
+          pushPrefs({ followApps: [...cur] });
+          render();
+        });
+        root.querySelector('#add-agent-btn').onclick = () => {
+          const list = [...(state.prefs.customAgents || [])];
+          list.push({ id: 'ag_' + Date.now().toString(36), name: 'Pi', path: '~/.pi/agent/sessions', appName: 'Terminal' });
+          pushPrefs({ customAgents: list });
+          render();
+        };
+        root.querySelectorAll('.proj-row[data-aidx]').forEach(row => {
+          const idx = parseInt(row.dataset.aidx, 10);
+          const saveRow = () => {
+            const list = [...(state.prefs.customAgents || [])];
+            if (!list[idx]) return;
+            list[idx] = {
+              ...list[idx],
+              name: row.querySelector('.a-name').value.trim() || 'Agent',
+              path: row.querySelector('.a-path').value.trim(),
+              appName: row.querySelector('.a-app').value.trim(),
+            };
+            pushPrefs({ customAgents: list });
+          };
+          row.querySelector('.a-name').onchange = saveRow;
+          row.querySelector('.a-path').onchange = saveRow;
+          row.querySelector('.a-app').onchange = saveRow;
+          row.querySelector('.a-del').onclick = () => {
+            const next = (state.prefs.customAgents || []).filter((_, i) => i !== idx);
+            pushPrefs({ customAgents: next });
+            render();
+          };
+        });
+      }
+
+      if (state.tab === 'folders') {
+        root.querySelector('#auto-cat-chk')?.addEventListener('change', (e) => {
+          pushPrefs({ autoCategorize: e.target.checked });
+        });
+        root.querySelector('#restore-cats')?.addEventListener('click', () => {
+          pushPrefs({ hiddenCategories: [] });
+          render();
+        });
+        root.querySelector('#add-proj-btn').onclick = () => {
+          const projs = [...(state.prefs.projects || [])];
+          projs.push({ id: 'p_' + Date.now().toString(36), name: '新项目 ' + (projs.length + 1), icon: 'so:folder-bold-duotone', color: BG_PRESETS[projs.length % BG_PRESETS.length] });
+          pushPrefs({ projects: projs });
+          render();
+        };
+        root.querySelectorAll('.proj-row').forEach(row => {
+          const idx = parseInt(row.dataset.pidx, 10);
+          row.querySelector('.p-col').oninput = (e) => {
+            const projs = [...(state.prefs.projects || [])];
+            if (projs[idx]) { projs[idx] = { ...projs[idx], color: e.target.value }; pushPrefs({ projects: projs }); }
+          };
+          row.querySelector('.p-name').onchange = (e) => {
+            const projs = [...(state.prefs.projects || [])];
+            if (projs[idx] && e.target.value.trim()) { projs[idx] = { ...projs[idx], name: e.target.value.trim() }; pushPrefs({ projects: projs }); }
+          };
+          row.querySelector('.p-del').onclick = () => {
+            const projs = (state.prefs.projects || []).filter((_, i) => i !== idx);
+            pushPrefs({ projects: projs });
+            render();
+          };
+        });
+      }
+
+      if (state.tab === 'window') {
+        root.querySelectorAll('[data-fmode]').forEach(b => b.onclick = () => {
+          pushPrefs({ followMode: b.dataset.fmode });
+          render();
+        });
+        root.querySelectorAll('[data-fapp]').forEach(b => b.onclick = () => {
+          const app = b.dataset.fapp;
+          const cur = new Set(Array.isArray(state.prefs.followApps) && state.prefs.followApps.length ? state.prefs.followApps : ['Antigravity','Codex','Claude','Orca','Muse','Grok Bot']);
+          if (cur.has(app)) cur.delete(app); else cur.add(app);
+          if (cur.size === 0) cur.add('Antigravity');
+          pushPrefs({ followApps: [...cur] });
+          render();
+        });
+        root.querySelector('#ref-apps')?.addEventListener('click', () => send('refreshRunningApps'));
+        root.querySelector('#add-fapp-btn')?.addEventListener('click', () => {
+          const v = root.querySelector('#custom-app-in')?.value.trim();
+          if (!v) return;
+          const cur = new Set(Array.isArray(state.prefs.followApps) && state.prefs.followApps.length ? state.prefs.followApps : ['Antigravity','Codex','Claude','Orca','Muse','Grok Bot']);
+          cur.add(v);
+          pushPrefs({ followApps: [...cur] });
+          render();
+        });
+        root.querySelectorAll('[data-edge]').forEach(b => b.onclick = () => {
+          state.pinned = true; state.snapEdge = b.dataset.edge;
+          send('setPinMode', { edge: b.dataset.edge }); render();
+        });
+        root.querySelector('#unpin-btn').onclick = () => {
+          state.pinned = !state.pinned;
+          send('setPinMode', { pinned: state.pinned }); render();
+        };
+        root.querySelector('#edge-hover-chk').onchange = (e) => pushPrefs({ edgeHoverReveal: e.target.checked });
+        root.querySelector('#notify-chk').onchange = (e) => pushPrefs({ notifyOnComplete: e.target.checked });
+        root.querySelector('#login-chk').onchange = (e) => {
+          state.launchAtLogin = e.target.checked;
+          send('setLaunchAtLogin', { enabled: state.launchAtLogin });
+        };
+        root.querySelector('#replay-hello').onclick = () => send('replayHello');
+        root.querySelector('#exp-bk').onclick = () => send('exportBackup');
+        root.querySelector('#imp-bk').onclick = () => send('importBackup');
+      }
+
+      if (state.tab === 'filter') {
+        root.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { pushPrefs({ sortBy: b.dataset.sort }); render(); });
+        root.querySelectorAll('[data-flt]').forEach(b => b.onclick = () => { pushPrefs({ filterBy: b.dataset.flt }); render(); });
+      }
+    }
+
+    syncHsv();
+    render();
+  </script>
+</body>
+</html>

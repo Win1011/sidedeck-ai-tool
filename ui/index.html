@@ -1,0 +1,4409 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SideDeck</title>
+  <script src="illustrated-icons.js"></script>
+  <style>
+    :root {
+      --skin-tint: rgba(255, 255, 255, 0.14);
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.14);
+      --font-size: 12.5px;
+      --icon-size: 16px;
+      --sub-icon-size: calc(var(--icon-size, 16px) - 3px);
+      --fg: rgba(18, 20, 24, 0.88);
+      --fg-2: rgba(18, 20, 24, 0.50);
+      --fg-3: rgba(18, 20, 24, 0.34);
+      --tile: rgba(255, 255, 255, 0.36);
+      --tile-hover: rgba(255, 255, 255, 0.62);
+      --tile-active: rgba(255, 255, 255, 0.82);
+      --row-hover: rgba(18, 20, 24, 0.055);
+      --row-active: rgba(255, 255, 255, 0.68);
+      --sep: rgba(18, 20, 24, 0.065);
+      --border: rgba(18, 20, 24, 0.075);
+      --pop-bg: rgba(250, 251, 254, 0.96);
+      --running: #10b981;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --skin-tint: rgba(18, 20, 26, 0.24);
+        --fg: rgba(242, 244, 248, 0.90);
+        --fg-2: rgba(242, 244, 248, 0.52);
+        --fg-3: rgba(242, 244, 248, 0.32);
+        --tile: rgba(255, 255, 255, 0.075);
+        --tile-hover: rgba(255, 255, 255, 0.135);
+        --tile-active: rgba(255, 255, 255, 0.19);
+        --row-hover: rgba(255, 255, 255, 0.065);
+        --row-active: rgba(255, 255, 255, 0.125);
+        --sep: rgba(255, 255, 255, 0.08);
+        --border: rgba(255, 255, 255, 0.09);
+        --pop-bg: rgba(26, 28, 34, 0.97);
+        --running: #34d399;
+      }
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: transparent;
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    .shell {
+      position: relative;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px;
+      border: 0.5px solid var(--border);
+      background: var(--skin-bg, var(--skin-tint));
+      padding: 8px 10px 8px 10px;
+      gap: 7px;
+      transition: background 0.18s ease;
+      overflow: hidden;
+    }
+
+    .shell.with-grain::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.045;
+      background-image: radial-gradient(rgba(255,255,255,0.9) 0.6px, transparent 0.6px),
+                        radial-gradient(rgba(0,0,0,0.6) 0.6px, transparent 0.6px);
+      background-size: 6px 6px;
+      background-position: 0 0, 3px 3px;
+      z-index: 0;
+    }
+    .shell::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 16px;
+      pointer-events: none;
+      z-index: 3;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.54),
+                  inset 1px 0 0 rgba(255, 255, 255, 0.28),
+                  inset 0 -0.5px 0 rgba(0, 0, 0, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      .shell::after {
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16),
+                    inset 1px 0 0 rgba(255, 255, 255, 0.09),
+                    inset 0 -0.5px 0 rgba(0, 0, 0, 0.25);
+      }
+    }
+    .shell > * { position: relative; z-index: 2; }
+
+    /* Idle / Focus Immersion Mode: gently soften chrome when cursor is away */
+    .shell .topbar .tbtn,
+    .shell .row-time,
+    .shell .group-count {
+      transition: opacity 0.22s ease, background 0.14s, color 0.14s;
+    }
+    .shell:not(:hover) .topbar .tbtn:not(.on) { opacity: 0.48; }
+    .shell:not(:hover) .row-time,
+    .shell:not(:hover) .group-count { opacity: 0.62; }
+
+    /* Custom Image / GIF Wallpaper Layer with soft edge vignette */
+    .shell-wp {
+      position: absolute !important;
+      inset: -10px;
+      z-index: 0 !important;
+      background-position: center;
+      background-repeat: no-repeat;
+      pointer-events: none;
+      transition: opacity 0.25s ease, filter 0.25s ease;
+    }
+    .shell-wp::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0,0,0,0.06) 0%, transparent 20%, transparent 80%, rgba(0,0,0,0.08) 100%);
+    }
+    .shell.live-skin {
+      background-size: 240% 240% !important;
+      animation: liveSkinFlow 14s ease-in-out infinite alternate;
+    }
+    @keyframes liveSkinFlow {
+      0%   { background-position: 0% 20%; }
+      50%  { background-position: 100% 80%; }
+      100% { background-position: 20% 100%; }
+    }
+
+    .onboard-card {
+      border-radius: 12px;
+      background: var(--tile);
+      border: 0.5px solid var(--border);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      padding: 10px 10px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .onboard-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 650;
+      color: var(--fg);
+    }
+    .onboard-badge {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: var(--tile-hover);
+      border: 0.5px solid var(--border);
+      color: var(--fg);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .onboard-badge .ico { width: 12px; height: 12px; }
+    .onboard-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .onboard-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      color: var(--fg-2);
+      line-height: 1.3;
+    }
+    .onboard-item .ico {
+      width: 12px;
+      height: 12px;
+      color: var(--fg-2);
+      opacity: 0.85;
+      flex-shrink: 0;
+    }
+    .onboard-item strong {
+      color: var(--fg);
+      font-weight: 600;
+    }
+    .onboard-btn {
+      margin-top: 1px;
+      height: 24px;
+      border-radius: 7px;
+      border: 0.5px solid var(--border);
+      background: var(--tile-hover);
+      color: var(--fg);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s, transform 0.12s;
+    }
+    .onboard-btn:hover { background: var(--tile-active); }
+    .onboard-btn:active { transform: scale(0.98); }
+    .scroll.unpin-drop-over {
+      box-shadow: inset 0 0 0 1.5px var(--accent);
+      border-radius: 10px;
+    }
+
+    /* Friendly Bridge Status Banner (only shown when AGY jump bridge needs attention) */
+    .bridge-banner {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 9px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 0.5px solid rgba(245, 158, 11, 0.32);
+      color: var(--fg);
+      font-size: 11px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.14s;
+    }
+    .bridge-banner:hover { background: rgba(245, 158, 11, 0.22); }
+    .bridge-dot {
+      width: 6.5px; height: 6.5px; border-radius: 50%;
+      background: #f59e0b; flex-shrink: 0;
+    }
+    .bridge-close {
+      margin-left: auto;
+      border: none; background: transparent; color: var(--fg-2);
+      font-size: 11px; cursor: pointer; padding: 0 3px; border-radius: 4px;
+    }
+    .bridge-close:hover { color: var(--fg); background: var(--row-hover); }
+    .guide-step {
+      padding: 9px 10px;
+      border-radius: 9px;
+      border: 0.5px solid var(--border);
+      background: var(--tile);
+      margin-bottom: 7px;
+      font-size: 11.5px;
+      line-height: 1.5;
+    }
+    .guide-step-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-weight: 650; margin-bottom: 3px;
+    }
+    .badge-ok { font-size: 10px; font-weight: 650; color: #10b981; }
+    .badge-warn { font-size: 10px; font-weight: 650; color: #f59e0b; }
+
+    /* Opt-in Agent Quota / Usage Extension Widget */
+    .quota-card {
+      border-radius: 11px;
+      background: var(--tile);
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .quota-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 650;
+      color: var(--fg-2);
+      letter-spacing: 0.02em;
+    }
+    .quota-ref {
+      border: none;
+      background: transparent;
+      color: var(--fg-3);
+      font-size: 10px;
+      cursor: pointer;
+      padding: 0 3px;
+      border-radius: 4px;
+    }
+    .quota-ref:hover { color: var(--fg); background: var(--row-hover); }
+    .quota-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2.5px;
+    }
+    .quota-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--fg);
+      gap: 6px;
+    }
+    .quota-name {
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .quota-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .quota-val {
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      color: var(--fg-2);
+      white-space: nowrap;
+    }
+    .quota-track {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(128, 128, 128, 0.16);
+      overflow: hidden;
+    }
+    .quota-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Strictly unified icon sizing hierarchy:
+       - Top favorite tiles: icon-size + 2px (18px)
+       - Project folder icons: icon-size (16px)
+       - Child session icons & stars: icon-size - 3px (13px) */
+    .ico, .ico-illust, .ico-custom-img {
+      width: var(--icon-size, 16px);
+      height: var(--icon-size, 16px);
+      flex-shrink: 0;
+      display: block;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.15s;
+    }
+    .ico {
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: var(--ico-fill, none);
+    }
+    .ico-emoji {
+      width: var(--icon-size, 16px);
+      height: var(--icon-size, 16px);
+      font-size: calc(var(--icon-size, 16px) - 1px);
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Top favorite tiles: clean uniform 18px */
+    .fav .ico, .fav .ico-illust, .fav .ico-custom-img {
+      width: calc(var(--icon-size, 16px) + 2px);
+      height: calc(var(--icon-size, 16px) + 2px);
+    }
+    .fav .ico-emoji {
+      width: calc(var(--icon-size, 16px) + 2px);
+      height: calc(var(--icon-size, 16px) + 2px);
+      font-size: calc(var(--icon-size, 16px) + 1px);
+    }
+
+    /* Project Folder headers: exact unified 16px */
+    .group-head .ico, .group-head .ico-illust, .group-head .ico-custom-img {
+      width: var(--icon-size, 16px);
+      height: var(--icon-size, 16px);
+    }
+    .group-head .ico-emoji {
+      width: var(--icon-size, 16px);
+      height: var(--icon-size, 16px);
+      font-size: calc(var(--icon-size, 16px) - 1px);
+    }
+    .group-head .group-chev {
+      width: 11px !important;
+      height: 11px !important;
+    }
+
+    /* Child Session rows: uniformly smaller than folder icons (13px) */
+    .row .ico, .row .ico-illust, .row .ico-custom-img {
+      width: var(--sub-icon-size, 13px);
+      height: var(--sub-icon-size, 13px);
+    }
+    .row .ico-emoji {
+      width: var(--sub-icon-size, 13px);
+      height: var(--sub-icon-size, 13px);
+      font-size: calc(var(--sub-icon-size, 13px) - 0.5px);
+    }
+    .row .ico-wrap {
+      width: 18px;
+      height: 18px;
+    }
+    .row .star-btn {
+      width: 18px;
+      height: 18px;
+    }
+    .row .star-btn svg {
+      width: var(--sub-icon-size, 13px);
+      height: var(--sub-icon-size, 13px);
+    }
+
+    /* Chrome buttons stay crisp & fixed */
+    .tbtn .ico, .new-btn .ico, .bot-btn .ico { width: 14px; height: 14px; }
+    .search-ico .ico { width: 12px; height: 12px; }
+
+    .fav:hover .ico,
+    .row:hover .ico,
+    .ig-cell:hover .ico {
+      transform: scale(1.13) translateY(-0.5px);
+      filter: brightness(1.08);
+    }
+
+    /* Running animated orbital ring */
+    .ico-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+
+    .ico-wrap.is-running {
+      color: var(--running);
+    }
+
+    .ico-wrap.is-running::before {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      border-radius: 50%;
+      border: 1.5px solid transparent;
+      border-top-color: var(--running);
+      border-right-color: rgba(52, 211, 153, 0.35);
+      animation: spinOrbit 1.4s linear infinite;
+    }
+
+    .ico-wrap.is-running::after {
+      content: "";
+      position: absolute;
+      inset: 1px;
+      border-radius: 50%;
+      background: rgba(16, 185, 129, 0.14);
+      animation: breatheGlow 1.8s ease-in-out infinite;
+    }
+
+    .ico-wrap.is-running .ico {
+      animation: microFloat 2s ease-in-out infinite;
+    }
+
+    @keyframes spinOrbit {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes breatheGlow {
+      0%, 100% { transform: scale(0.92); opacity: 0.45; }
+      50% { transform: scale(1.18); opacity: 1; }
+    }
+    @keyframes microFloat {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    /* Top Control Bar */
+    .topbar {
+      height: 24px;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      cursor: grab;
+      padding: 0 2px;
+    }
+    .topbar:active { cursor: grabbing; }
+
+    .traffic {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-right: auto;
+    }
+
+    .tl {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      opacity: 0.72;
+      transition: opacity 0.15s, transform 0.15s;
+    }
+    .tl:hover { opacity: 1; transform: scale(1.12); }
+    .tl.close { background: #ff5f57; }
+    .tl.min { background: #febc2e; }
+
+    .tbtn {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--fg);
+      opacity: 0.72;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background 0.14s, color 0.14s, opacity 0.14s;
+    }
+    .tbtn:hover { background: var(--row-hover); color: var(--fg); opacity: 1; }
+    .tbtn.on {
+      color: var(--fg);
+      opacity: 1;
+      background: var(--tile-active);
+      box-shadow: inset 0 0 0 0.5px var(--border);
+    }
+
+    /* Borderless soft squircle tiles (exact screenshot aesthetic) */
+    .favs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+      padding: 2px 0 4px;
+      border-radius: 13px;
+      transition: box-shadow 0.16s, background 0.16s;
+    }
+    .favs.pin-drop-over {
+      box-shadow: inset 0 0 0 1.5px var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* External Drag-and-Drop Overlay (Finder folder / Image / Text) */
+    .ext-drop {
+      position: fixed;
+      inset: 8px;
+      z-index: 98;
+      border-radius: 14px;
+      border: 2px dashed var(--accent);
+      background: var(--pop-bg);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      pointer-events: none;
+      text-align: center;
+      padding: 16px;
+    }
+    .ext-drop.open { display: flex; }
+    .ext-drop-title { font-size: 13px; font-weight: 650; color: var(--fg); }
+    .ext-drop-sub { font-size: 11px; color: var(--fg-2); line-height: 1.45; }
+
+    .fav {
+      position: relative;
+      min-width: 0;
+      width: 100%;
+      height: 44px;
+      border-radius: 12px;
+      border: none;
+      background: var(--tile);
+      color: var(--fg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 0 4px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: background 0.16s, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s;
+    }
+    .fav::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(68px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.36), transparent 72%);
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      pointer-events: none;
+    }
+    .fav:hover::before { opacity: 1; }
+    .fav:active { transform: scale(0.94) !important; }
+    .fav-aura {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--running);
+      box-shadow: 0 0 8px 1px var(--running);
+      animation: breatheGlow 2s ease-in-out infinite;
+    }
+    .fav-aura.unread {
+      background: #38bdf8;
+      box-shadow: 0 0 8px 1px #38bdf8;
+    }
+    .fav.with-lbl {
+      height: 52px;
+      padding: 5px 4px 4px;
+    }
+    .fav:hover {
+      background: var(--tile-hover);
+      transform: translateY(-1px);
+    }
+    .fav.active {
+      background: var(--tile-active);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+      color: var(--fg);
+    }
+    .fav.add-tile {
+      background: rgba(128, 128, 128, 0.08);
+      color: var(--fg-3);
+    }
+    .fav.add-tile:hover {
+      color: var(--fg);
+      background: var(--tile-hover);
+    }
+    .fav-lbl {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      font-size: 9.5px;
+      line-height: 1.15;
+      text-align: center;
+      color: var(--fg-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 2px;
+    }
+    .fav.active .fav-lbl { color: var(--accent); font-weight: 600; }
+    .fav-badge {
+      position: absolute;
+      top: 3px;
+      right: 4px;
+      font-size: 8.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--fg-3);
+    }
+    .proj-dot {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+    }
+
+    /* Compact Search + Quick New */
+    .search-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .search-wrap {
+      position: relative;
+      flex: 1;
+    }
+
+    .search-ico {
+      position: absolute;
+      left: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--fg-3);
+      pointer-events: none;
+      display: flex;
+    }
+
+    .search {
+      width: 100%;
+      height: 32px;
+      border-radius: 10px;
+      border: none;
+      background: var(--tile);
+      color: var(--fg);
+      font-size: 12px;
+      padding: 0 10px 0 28px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+      transition: background 0.15s, box-shadow 0.15s;
+    }
+    .search::placeholder { color: var(--fg-2); opacity: 0.75; }
+    .search:focus { background: var(--tile-hover); box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+    .new-btn {
+      width: 30px;
+      height: 32px;
+      border-radius: 10px;
+      border: none;
+      background: var(--tile);
+      color: var(--fg-2);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      transition: background 0.15s, color 0.15s;
+    }
+    .new-btn:hover { background: var(--tile-hover); color: var(--fg); }
+
+    .new-tab-row {
+      height: 32px;
+      border-radius: 9px;
+      padding: 0 8px;
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: none;
+      background: transparent;
+      color: var(--fg-2);
+      font-size: var(--font-size, 12.5px);
+      cursor: pointer;
+      width: 100%;
+      text-align: left;
+      transition: background 0.12s, color 0.12s;
+    }
+    .new-tab-row:hover { background: var(--row-hover); color: var(--fg); }
+
+    .bot-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding-top: 6px;
+      border-top: 0.5px solid var(--sep);
+    }
+    .bot-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--fg-2);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      transition: background 0.12s, color 0.12s;
+    }
+    .bot-btn:hover { background: var(--row-hover); color: var(--fg); }
+
+    .filter-chip-bar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 2px;
+      flex-wrap: wrap;
+    }
+    .fchip {
+      height: 20px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Scroll Area */
+    .scroll {
+      flex: 1;
+      overflow-y: auto;
+      scrollbar-width: none;
+      padding-right: 1px;
+    }
+    .scroll::-webkit-scrollbar { display: none; }
+
+    /* Category Folders (SideDeck Folders feel) */
+    .group {
+      margin-bottom: 6px;
+      border-radius: 9px;
+      transition: background 0.14s, outline 0.14s;
+    }
+
+    .group.has-color .group-head {
+      color: var(--folder-color);
+    }
+    .group.has-color .group-items .row-title {
+      color: var(--folder-color);
+    }
+    .group.has-color .group-items .row-time {
+      color: var(--folder-color);
+      opacity: 0.65;
+    }
+
+    .group.drop-over,
+    .fav.drop-over {
+      background: var(--accent-soft) !important;
+      outline: 1.5px dashed var(--accent);
+      outline-offset: -1px;
+    }
+
+    .group-empty {
+      font-size: 10.5px;
+      color: var(--fg-3);
+      padding: 5px 10px 6px 24px;
+    }
+
+    .group-items .row {
+      padding-left: 14px;
+    }
+
+    .group-head {
+      min-height: 26px;
+      padding: 3px 5px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      color: var(--fg);
+      font-size: var(--font-size, 12px);
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      transition: background 0.12s, color 0.12s;
+    }
+    .group-head:hover { background: var(--row-hover); color: var(--fg); }
+    .group-head.active-group { color: var(--running); }
+
+    .group-chev {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      opacity: 0.65;
+    }
+    .group.folded .group-chev { transform: rotate(-90deg); }
+    .group-count {
+      margin-left: auto;
+      font-size: calc(var(--font-size, 12px) - 1.5px);
+      font-variant-numeric: tabular-nums;
+      color: var(--fg-3);
+    }
+    .group-body {
+      display: grid;
+      grid-template-rows: 1fr;
+      opacity: 1;
+      transition: grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+    }
+    .group.folded .group-body {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+    .group-items {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5px;
+      margin-top: 2px;
+      overflow: hidden;
+      min-height: 0;
+    }
+    .group.folded .group-items { margin-top: 0; }
+
+    /* Clean Session Row (Native info preserved: icon + title + tabular relative time) */
+    .row {
+      min-height: 30px;
+      padding: 4px 7px 4px 6px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .row:hover { background: var(--row-hover); }
+    .row.active {
+      background: var(--row-active);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    .row.kbd-focus {
+      outline: 1.5px solid var(--accent);
+      outline-offset: -1.5px;
+      background: var(--accent-soft);
+    }
+    .unread-dot {
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 0 2.5px rgba(56, 189, 248, 0.28);
+      flex-shrink: 0;
+      animation: breatheGlow 1.8s ease-in-out infinite;
+    }
+    .ico-custom-img {
+      width: calc(var(--icon-size, 15px) + 1px);
+      height: calc(var(--icon-size, 15px) + 1px);
+      object-fit: contain;
+      border-radius: 4px;
+      display: block;
+      flex-shrink: 0;
+    }
+    .preview-card {
+      position: fixed;
+      left: 10px;
+      right: 10px;
+      bottom: 46px;
+      z-index: 75;
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      background: var(--pop-bg);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+      padding: 9px 11px;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+    .preview-card.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .pv-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 650;
+      color: var(--fg);
+      margin-bottom: 4px;
+    }
+    .pv-src {
+      font-size: 9.5px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    .pv-body {
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--fg-2);
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    .star-btn {
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: var(--fg-3);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      border-radius: 5px;
+      flex-shrink: 0;
+      transition: transform 0.14s, color 0.14s;
+    }
+    .star-btn:hover {
+      color: #f59e0b;
+      transform: scale(1.15);
+    }
+    .star-btn svg {
+      width: calc(var(--icon-size, 15px) - 2px);
+      height: calc(var(--icon-size, 15px) - 2px);
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+    }
+    .star-btn.on {
+      color: #f59e0b;
+    }
+    .star-btn.on svg {
+      fill: #f59e0b;
+    }
+
+    .row-title {
+      flex: 1;
+      font-size: var(--font-size, 12px);
+      font-weight: 450;
+      color: var(--fg);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .row.active .row-title { font-weight: 560; }
+
+    /* Subtle, refined Apple/Claude-style monochromatic text sheen for running sessions */
+    .row.is-running .row-title {
+      font-weight: 520;
+      background-image: linear-gradient(
+        105deg,
+        var(--folder-color, var(--fg)) 0%,
+        var(--folder-color, var(--fg)) 38%,
+        var(--fg-3) 50%,
+        var(--folder-color, var(--fg)) 62%,
+        var(--folder-color, var(--fg)) 100%
+      );
+      background-size: 240% 100%;
+      background-position: 120% 0;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      color: transparent;
+      animation: textShimmer 2.8s ease-in-out infinite;
+    }
+    @keyframes textShimmer {
+      0%   { background-position: 120% 0; }
+      100% { background-position: -120% 0; }
+    }
+
+    /* Dynamic animated running icon (3-bar liquid wave) replacing "运行中" text */
+    .run-anim {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      height: 12px;
+      flex-shrink: 0;
+      padding: 0 2px;
+    }
+    .run-anim i {
+      display: block;
+      width: 2px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--running);
+      animation: runWave 1.05s ease-in-out infinite;
+    }
+    .run-anim i:nth-child(2) { animation-delay: 0.16s; }
+    .run-anim i:nth-child(3) { animation-delay: 0.32s; }
+    @keyframes runWave {
+      0%, 100% { height: 4px; opacity: 0.45; }
+      50%      { height: 11px; opacity: 1; }
+    }
+
+    .row-time {
+      font-size: calc(var(--font-size, 12px) - 2px);
+      font-variant-numeric: tabular-nums;
+      color: var(--fg-3);
+      flex-shrink: 0;
+    }
+
+    /* Compact Icon Grid Mode */
+    .icon-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 2px 0;
+    }
+
+    .ig-cell {
+      border-radius: 10px;
+      border: 0.5px solid var(--border);
+      background: var(--tile);
+      padding: 8px 4px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: background 0.14s, transform 0.14s;
+    }
+    .ig-cell:hover { background: var(--tile-hover); transform: translateY(-1px); }
+    .ig-cell.active { background: var(--tile-active); border-color: var(--accent); }
+    .ig-lbl {
+      font-size: 10px;
+      color: var(--fg-2);
+      width: 100%;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ig-time {
+      font-size: 9px;
+      color: var(--fg-3);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Sidebar Shelf (SideDeck/Dia left-side utility widgets: status + quick note + bookmarks) */
+    .shelf {
+      border-top: 0.5px solid var(--sep);
+      padding-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .shelf-panel {
+      border-radius: 10px;
+      border: 0.5px solid var(--border);
+      background: var(--tile);
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .note-area {
+      width: 100%;
+      min-height: 46px;
+      max-height: 84px;
+      border: none;
+      background: transparent;
+      color: var(--fg);
+      font-family: inherit;
+      font-size: 11px;
+      line-height: 1.45;
+      resize: none;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .note-area::placeholder { color: var(--fg-3); }
+
+    .bm-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .bm-chip {
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 6px;
+      border: 0.5px solid var(--border);
+      background: var(--tile-hover);
+      color: var(--fg);
+      font-size: 10.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .bm-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    .bottom-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .spaces {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 0;
+      background: var(--tile);
+      padding: 2px;
+      border-radius: 9px;
+      border: 0.5px solid var(--border);
+    }
+    .sp-pill {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      left: 2px;
+      width: calc(25% - 1px);
+      border-radius: 7px;
+      background: var(--tile-active);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .sp {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      height: 22px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--fg-2);
+      font-size: 10.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: color 0.16s;
+    }
+    .sp:hover { color: var(--fg); }
+    .sp.on { color: var(--fg); font-weight: 620; }
+
+    /* Collapsed Mini Rail */
+    .rail {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 5px;
+      gap: 6px;
+      border-radius: 16px;
+      border: 0.5px solid var(--border);
+      background: var(--skin-tint);
+    }
+
+    .r-btn {
+      position: relative;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 0.5px solid var(--border);
+      background: var(--tile);
+      color: var(--fg);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      transition: background 0.14s;
+    }
+    .r-btn:hover { background: var(--tile-hover); }
+
+    .r-list {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    .r-list::-webkit-scrollbar { display: none; }
+
+    /* Popover / Modals */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.25);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      z-index: 90;
+    }
+    .backdrop.open { display: flex; }
+    .backdrop.clear {
+      background: transparent;
+      align-items: flex-end;
+      padding-bottom: 14px;
+    }
+
+    .pop {
+      width: 100%;
+      max-height: calc(100vh - 24px);
+      overflow-y: auto;
+      background: var(--pop-bg);
+      border: 0.5px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.26);
+    }
+
+    /* Native macOS / Codex / AGY style Context Menu */
+    .ctx-menu {
+      position: fixed;
+      z-index: 95;
+      min-width: 168px;
+      max-width: 210px;
+      padding: 4px;
+      border-radius: 10px;
+      border: 0.5px solid var(--border);
+      background: var(--pop-bg);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: none;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .ctx-menu.open { display: flex; }
+    .ctx-item {
+      height: 27px;
+      padding: 0 9px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--fg);
+      font-size: 11.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      text-align: left;
+      white-space: nowrap;
+    }
+    .ctx-item .ico { width: 13px; height: 13px; opacity: 0.78; }
+    .ctx-item:hover .ico { opacity: 1; }
+    .ctx-item:hover { background: var(--accent-soft); color: var(--accent); }
+    .ctx-item.danger { color: #ef4444; }
+    .ctx-item.danger:hover { background: rgba(239, 68, 68, 0.14); color: #ef4444; }
+    .ctx-sep {
+      height: 0.5px;
+      background: var(--sep);
+      margin: 3px 6px;
+    }
+    .ctx-tags {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 7px;
+    }
+    .ctx-tag-btn {
+      flex: 1;
+      height: 21px;
+      border-radius: 5px;
+      border: 0.5px solid var(--border);
+      background: transparent;
+      color: var(--fg-2);
+      font-size: 9.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+    }
+    .ctx-tag-btn:hover { background: var(--row-hover); color: var(--fg); }
+    .ctx-tag-btn.on { border-color: currentColor; background: var(--tile-hover); }
+    .stag-dot { width: 5.5px; height: 5.5px; border-radius: 50%; flex-shrink: 0; }
+    .row-stag {
+      font-size: 9px;
+      font-weight: 650;
+      padding: 1px 5px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      line-height: 1.3;
+    }
+    .reorder-over {
+      box-shadow: inset 0 0 0 1.5px var(--accent) !important;
+      background: var(--accent-soft) !important;
+    }
+    .group.folder-drop-above {
+      box-shadow: inset 0 2px 0 0 var(--accent);
+      border-radius: 7px;
+    }
+    .group-head[draggable="true"] { cursor: grab; }
+    .group-head[draggable="true"]:active { cursor: grabbing; }
+    .r-btn .r-unread {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3);
+    }
+
+    /* Command Palette (⌥⌘P) */
+    .cmd-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      max-height: 240px;
+      overflow-y: auto;
+      margin-top: 7px;
+    }
+    .cmd-item {
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--fg);
+      font-size: 11.5px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .cmd-item:hover, .cmd-item.sel {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .cmd-kind {
+      margin-left: auto;
+      font-size: 9.5px;
+      color: var(--fg-3);
+      flex-shrink: 0;
+    }
+
+    .pop-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 650;
+      margin-bottom: 10px;
+    }
+
+    .pop-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--fg-2);
+      margin: 8px 0 5px;
+    }
+
+    .pop-input {
+      width: 100%;
+      height: 28px;
+      border-radius: 7px;
+      border: 0.5px solid var(--border);
+      background: var(--tile);
+      color: var(--fg);
+      font-size: 11.5px;
+      padding: 0 8px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .ico-illust {
+      width: calc(var(--icon-size, 15px) + 1.5px);
+      height: calc(var(--icon-size, 15px) + 1.5px);
+      flex-shrink: 0;
+      display: block;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s;
+    }
+    .ico-illust.ico-sm { width: var(--icon-size, 15px); height: var(--icon-size, 15px); }
+    .ico-illust.ico-xs { width: calc(var(--icon-size, 15px) - 1.5px); height: calc(var(--icon-size, 15px) - 1.5px); }
+    .fav:hover .ico-illust,
+    .row:hover .ico-illust,
+    .ig-cell:hover .ico-illust {
+      transform: scale(1.14) translateY(-0.5px);
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.16));
+    }
+
+    .ico-emoji {
+      font-size: calc(var(--icon-size, 15px) + 1px);
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .ico-emoji.ico-sm { font-size: var(--icon-size, 15px); }
+    .ico-emoji.ico-xs { font-size: calc(var(--icon-size, 15px) - 1.5px); }
+    .fav:hover .ico-emoji,
+    .row:hover .ico-emoji,
+    .ig-cell:hover .ico-emoji {
+      transform: scale(1.14) translateY(-0.5px);
+    }
+
+    .ico-tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+    .ico-tab {
+      flex: 1;
+      height: 22px;
+      border-radius: 6px;
+      border: 0.5px solid var(--border);
+      background: var(--tile);
+      color: var(--fg-2);
+      font-size: 10px;
+      font-weight: 550;
+      cursor: pointer;
+    }
+    .ico-tab.on {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 650;
+    }
+
+    .ico-picker {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 5px;
+      max-height: 172px;
+      overflow-y: auto;
+      padding-right: 2px;
+      margin-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .ico-picker::-webkit-scrollbar { display: none; }
+
+    .ico-opt {
+      height: 30px;
+      border-radius: 8px;
+      border: 0.5px solid var(--border);
+      background: var(--tile);
+      color: var(--fg);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .ico-opt.sel { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+    .skin-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .skin-card {
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      padding: 7px 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      background: var(--tile);
+      color: var(--fg);
+      font-size: 10px;
+      font-weight: 550;
+    }
+    .skin-card.sel { border-color: var(--accent); }
+    .skin-dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3); }
+
+    .edge-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .edge-btn {
+      height: 30px;
+      border-radius: 8px;
+      border: 0.5px solid var(--border);
+      background: var(--tile);
+      color: var(--fg);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .edge-btn.sel { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 7px;
+      font-size: 10.5px;
+      color: var(--fg-2);
+    }
+    .slider-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .color-chip {
+      flex: 1;
+      height: 28px;
+      border-radius: 8px;
+      border: 0.5px solid var(--border);
+      background: var(--tile);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 7px;
+      font-size: 10.5px;
+      color: var(--fg-2);
+    }
+    .color-chip input[type="color"] {
+      width: 20px;
+      height: 20px;
+      border: none;
+      background: none;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .pop-acts {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .pbtn {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 0.5px solid var(--border);
+      background: var(--tile);
+      color: var(--fg);
+      font-size: 11px;
+      font-weight: 550;
+      cursor: pointer;
+    }
+    .pbtn.pri { background: var(--accent); color: #fff; border: none; }
+
+    .toast {
+      position: fixed;
+      bottom: 48px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(18, 20, 26, 0.88);
+      color: #fff;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s;
+      white-space: nowrap;
+      z-index: 120;
+    }
+    .toast.show { opacity: 1; }
+
+    /* Premium SideDeck "hello" Launch Splash */
+    .splash {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      overflow: hidden;
+      cursor: pointer;
+      background: radial-gradient(circle at 28% 22%, rgba(99, 102, 241, 0.22), transparent 58%),
+                  radial-gradient(circle at 78% 76%, rgba(236, 72, 153, 0.18), transparent 58%),
+                  rgba(248, 249, 253, 0.86);
+      backdrop-filter: blur(28px) saturate(160%);
+      -webkit-backdrop-filter: blur(28px) saturate(160%);
+      transition: opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+                  filter 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @media (prefers-color-scheme: dark) {
+      .splash {
+        background: radial-gradient(circle at 28% 22%, rgba(99, 102, 241, 0.28), transparent 58%),
+                    radial-gradient(circle at 78% 76%, rgba(236, 72, 153, 0.22), transparent 58%),
+                    rgba(16, 18, 24, 0.88);
+      }
+    }
+    .splash.leaving {
+      opacity: 0;
+      transform: scale(1.045);
+      filter: blur(10px);
+      pointer-events: none;
+    }
+    .splash-orb {
+      position: absolute;
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(139, 92, 246, 0.32), rgba(236, 72, 153, 0.12) 55%, transparent 72%);
+      filter: blur(26px);
+      animation: orbFloat 2.4s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+    @keyframes orbFloat {
+      from { transform: translate(-10px, -12px) scale(0.95); opacity: 0.7; }
+      to   { transform: translate(12px, 10px) scale(1.1); opacity: 1; }
+    }
+    .hello-svg {
+      width: 158px;
+      height: 66px;
+      overflow: visible;
+      position: relative;
+      z-index: 1;
+      filter: drop-shadow(0 4px 14px rgba(99, 102, 241, 0.22));
+    }
+    .hello-path {
+      fill: none;
+      stroke: url(#helloGrad);
+      stroke-width: 5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .hello-dot {
+      fill: url(#helloGrad);
+      opacity: 0;
+      transform-origin: 215px 68px;
+      animation: popDot 0.36s cubic-bezier(0.22, 1, 0.36, 1) 1.38s forwards;
+    }
+    @keyframes popDot {
+      0%   { opacity: 0; transform: scale(0.2); }
+      70%  { opacity: 1; transform: scale(1.25); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .splash-sub {
+      position: relative;
+      z-index: 1;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.32em;
+      text-transform: uppercase;
+      color: var(--fg-2);
+      opacity: 0;
+      transform: translateY(5px);
+      animation: subReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.78s forwards;
+    }
+    @keyframes subReveal {
+      to { opacity: 0.82; letter-spacing: 0.22em; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <div id="preview" class="preview-card"></div>
+  <div id="ctx-menu" class="ctx-menu"></div>
+  <div id="ext-drop" class="ext-drop">
+    <div class="ext-drop-title">松手导入到 SideDeck</div>
+    <div class="ext-drop-sub">文件夹 → 新建项目 · 图片/GIF → 设为壁纸<br/>文字/链接 → 快速新建会话</div>
+  </div>
+  <div id="toast" class="toast"></div>
+  <div id="pop" class="backdrop"></div>
+  <div id="splash" class="splash" title="点击跳过">
+    <div class="splash-orb"></div>
+    <svg class="hello-svg" viewBox="0 0 245 96">
+      <defs>
+        <linearGradient id="helloGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#6366f1"/>
+          <stop offset="50%" stop-color="#a855f7"/>
+          <stop offset="100%" stop-color="#ec4899"/>
+        </linearGradient>
+      </defs>
+      <path id="hello-path" class="hello-path" d="M 14 70 C 22 50, 34 16, 30 14 C 26 12, 18 46, 16 70 C 22 56, 34 45, 42 47 C 49 49, 43 70, 52 70 C 60 70, 68 62, 76 55 C 83 49, 82 43, 75 43 C 66 43, 62 55, 65 64 C 68 72, 80 72, 92 62 C 105 51, 117 16, 112 14 C 107 12, 99 45, 99 63 C 99 72, 108 72, 118 62 C 131 50, 143 16, 138 14 C 133 12, 125 45, 125 63 C 125 72, 135 72, 147 61 C 154 54, 161 44, 171 44 C 182 44, 186 54, 183 63 C 180 71, 164 72, 160 63 C 156 54, 162 44, 173 44 C 184 44, 193 52, 205 46"/>
+      <circle class="hello-dot" cx="215" cy="68" r="3.4"/>
+    </svg>
+    <div class="splash-sub">SIDEDECK</div>
+  </div>
+
+  <script>
+    // 36 MIT Lucide-style Duotone Colored Vector SVG icons
+    const ICONS = {
+      sparkles:   '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/>',
+      palette:    '<circle cx="13.5" cy="6.5" r=".7" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".7" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".7" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".7" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+      terminal:   '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+      code:       '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+      gitBranch:  '<line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+      bug:        '<path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M22 13h-4"/>',
+      compass:    '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+      bookOpen:   '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+      lightbulb:  '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+      rocket:     '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>',
+      fileText:   '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+      chart:      '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+      layers:     '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+      cpu:        '<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
+      brain:      '<path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/>',
+      globe:      '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+      film:       '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/>',
+      music:      '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+      camera:     '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+      flame:      '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+      zap:        '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+      target:     '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+      database:   '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
+      cloud:      '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+      shield:     '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+      flask:      '<path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/>',
+      penTool:    '<path d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z"/><path d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18"/><path d="m2.3 2.3 7.286 7.286"/><circle cx="11" cy="11" r="2"/>',
+      megaphone:  '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+      calendar:   '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+      briefcase:  '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>',
+      folder:     '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+      message:    '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+      star:       '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+      heart:      '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+      coffee:     '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
+      package:    '<path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+      wand:       '<path d="M15 4V2"/><path d="M15 16v-2"/><path d="M8 9h2"/><path d="M20 9h2"/><path d="M17.8 11.8 19 13"/><path d="M15 9h.01"/><path d="M17.8 6.2 19 5"/><path d="m3 21 9-9"/><path d="M12.2 6.2 11 5"/>',
+      gem:        '<path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/>',
+      crown:      '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>',
+      trophy:     '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+      atom:       '<circle cx="12" cy="12" r="1"/><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5Z"/><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5Z"/>',
+      bot:        '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
+      workflow:   '<rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/>',
+      blocks:     '<rect width="7" height="7" x="14" y="3" rx="1"/><path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3"/>',
+      puzzle:     '<path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/>',
+      box:        '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+      server:     '<rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>',
+      wifi:       '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>',
+      link:       '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+      key:        '<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
+      lock:       '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+      eye:        '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+      radar:      '<path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M4 6h.01"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><path d="M16.24 7.76A6 6 0 1 0 8.23 16.67"/><path d="M12 18h.01"/><path d="M17.99 11.66A6 6 0 0 1 15.77 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/>',
+      microscope: '<path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/>',
+      gradCap:    '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+      newspaper:  '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>',
+      mail:       '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+      send:       '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
+      bell:       '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+      clock:      '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+      bookmark:   '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+      tag:        '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+      clipboard:  '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+      checkCircle:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+      pieChart:   '<path d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z"/><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/>',
+      trendingUp: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+      wallet:     '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+      shopBag:    '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+      gamepad:    '<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/>',
+      headphones: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+      image:      '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+      sun:        '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+      // UI chrome icons
+      search:     '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+      edit:       '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+      trash:      '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+      settings:   '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+      folderPlus: '<path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+      pin:        '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+      pinOff:     '<path d="M12 17v5"/><path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89"/><path d="m2 2 20 20"/><path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11"/>',
+      grid:       '<rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/>',
+      list:       '<line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/>',
+      plus:       '<path d="M5 12h14"/><path d="M12 5v14"/>',
+      chevDown:   '<path d="m6 9 6 6 6-6"/>',
+      chevRight:  '<path d="m9 18 6-6-6-6"/>',
+      note:       '<path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/>',
+      close:      '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+      sliders:    '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+      activity:   '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+    };
+
+    const ICON_COLORS = {
+      sparkles:  '#8b5cf6',
+      palette:   '#ec4899',
+      terminal:  '#6366f1',
+      code:      '#3b82f6',
+      gitBranch: '#f97316',
+      bug:       '#f43f5e',
+      compass:   '#0ea5e9',
+      bookOpen:  '#f59e0b',
+      lightbulb: '#eab308',
+      rocket:    '#fb7185',
+      fileText:  '#d97706',
+      chart:     '#10b981',
+      layers:    '#6366f1',
+      cpu:       '#06b6d4',
+      brain:     '#a855f7',
+      globe:     '#0284c7',
+      film:      '#e11d48',
+      music:     '#d946ef',
+      camera:    '#ec4899',
+      flame:     '#f97316',
+      zap:       '#eab308',
+      target:    '#ef4444',
+      database:  '#14b8a6',
+      cloud:     '#38bdf8',
+      shield:    '#22c55e',
+      flask:     '#10b981',
+      penTool:   '#a855f7',
+      megaphone: '#f97316',
+      calendar:  '#0ea5e9',
+      briefcase: '#8b5cf6',
+      folder:    '#6366f1',
+      message:   '#3b82f6',
+      star:      '#f59e0b',
+      heart:     '#f43f5e',
+      coffee:    '#b45309',
+      package:   '#14b8a6',
+      wand:      '#a855f7',
+      gem:       '#38bdf8',
+      crown:     '#f59e0b',
+      trophy:    '#eab308',
+      atom:      '#06b6d4',
+      bot:       '#8b5cf6',
+      workflow:  '#6366f1',
+      blocks:    '#10b981',
+      puzzle:    '#ec4899',
+      box:       '#f97316',
+      server:    '#0284c7',
+      wifi:      '#0ea5e9',
+      link:      '#6366f1',
+      key:       '#d97706',
+      lock:      '#16a34a',
+      eye:       '#0ea5e9',
+      radar:     '#10b981',
+      microscope:'#7c3aed',
+      gradCap:   '#4f46e5',
+      newspaper: '#ea580c',
+      mail:      '#2563eb',
+      send:      '#0284c7',
+      bell:      '#f59e0b',
+      clock:     '#8b5cf6',
+      bookmark:  '#f43f5e',
+      tag:       '#d946ef',
+      clipboard: '#10b981',
+      checkCircle:'#22c55e',
+      pieChart:  '#ec4899',
+      trendingUp:'#10b981',
+      wallet:    '#d97706',
+      shopBag:   '#f43f5e',
+      gamepad:   '#9333ea',
+      headphones:'#c026d3',
+      image:     '#f97316',
+      sun:       '#eab308',
+    };
+
+    const SESSION_ICON_KEYS = Object.keys(ICON_COLORS);
+
+    const ILLUSTRATED = window.ILLUSTRATED_ICONS || {};
+    const SOLAR_KEYS = Object.keys(ILLUSTRATED).filter(k => ILLUSTRATED[k].pack === 'solar');
+    const PHOSPHOR_KEYS = Object.keys(ILLUSTRATED).filter(k => ILLUSTRATED[k].pack === 'phosphor');
+    const MINGCUTE_KEYS = Object.keys(ILLUSTRATED).filter(k => ILLUSTRATED[k].pack === 'mingcute');
+    const FLUENT_EMOJI_KEYS = Object.keys(ILLUSTRATED).filter(k => ILLUSTRATED[k].pack === 'fluentEmoji');
+
+    const EMOJI_PRESETS = [
+      '✨','🚀','🎨','🛠️','🔍','🧭','💡','🧠','🤖','⚡','🔥','🎯',
+      '📁','📂','📝','📚','📊','🧪','🌐','🎬','🎵','📸','💎','👑',
+      '🏆','🧩','📦','🛡️','🔑','🔔','📅','💼','📌','🏷️','💬','✉️',
+      '🌈','☀️','🌙','⭐','🍀','🪴','☕','🫧','🔮','🎮','🎧','📱',
+      '💻','⚙️','🔗','📡','🧬','📈','💰','🛍️','🦊','🐱','🐶','🦄'
+    ];
+
+    const ICON_SWATCHES = ['#6366f1','#ec4899','#0ea5e9','#10b981','#f59e0b','#a855f7','#f97316','#f43f5e','#06b6d4','#14b8a6'];
+
+    const SMART_ICON_RULES_MAP = {
+      solar: [
+        { re: /git|branch|分支|pr|merge/i, icon: 'so:programming-bold-duotone' },
+        { re: /抖音|视频|film|短剧|剪辑/i, icon: 'so:clapperboard-play-bold-duotone' },
+        { re: /宣传|市场|推广|韩国|营销|活动/i, icon: 'so:flag-bold-duotone' },
+        { re: /选题|策划|创意|狂想|灵感/i, icon: 'so:lightbulb-bolt-bold-duotone' },
+        { re: /gemini|gpt|模型|ai|claude|agent|skill/i, icon: 'so:stars-minimalistic-bold-duotone' },
+        { re: /插件|plugin|ui|设计|design|美化|卡片|水彩|组件|皮肤|icon|图标/i, icon: 'so:palette-bold-duotone' },
+        { re: /bug|修|fix|debug|报错|error/i, icon: 'so:bug-minimalistic-bold-duotone' },
+        { re: /部署|上线|发布|deploy/i, icon: 'so:rocket-2-bold-duotone' },
+        { re: /数据|表格|统计|sql|db/i, icon: 'so:chart-2-bold-duotone' },
+        { re: /测试|核验|实验|test|qa/i, icon: 'so:checklist-minimalistic-bold-duotone' },
+        { re: /开发|功能|代码|api|脚本|cli/i, icon: 'so:code-square-bold-duotone' },
+        { re: /评审|调研|了解|评估|对比|review/i, icon: 'so:compass-bold-duotone' },
+        { re: /文档|周报|会议|笔记|总结/i, icon: 'so:book-2-bold-duotone' },
+      ],
+      phosphor: [
+        { re: /git|branch|分支|pr|merge/i, icon: 'ph:git-branch-duotone' },
+        { re: /抖音|视频|film|短剧|剪辑/i, icon: 'ph:film-strip-duotone' },
+        { re: /宣传|市场|推广|韩国|营销|活动/i, icon: 'ph:megaphone-duotone' },
+        { re: /选题|策划|创意|狂想|灵感/i, icon: 'ph:lightbulb-duotone' },
+        { re: /gemini|gpt|模型|ai|claude|agent|skill/i, icon: 'ph:sparkle-duotone' },
+        { re: /插件|plugin|ui|设计|design|美化|卡片|水彩|组件|皮肤|icon|图标/i, icon: 'ph:palette-duotone' },
+        { re: /bug|修|fix|debug|报错|error/i, icon: 'ph:bug-duotone' },
+        { re: /部署|上线|发布|deploy/i, icon: 'ph:rocket-launch-duotone' },
+        { re: /数据|表格|统计|sql|db/i, icon: 'ph:chart-bar-duotone' },
+        { re: /测试|核验|实验|test|qa/i, icon: 'ph:flask-duotone' },
+        { re: /开发|功能|代码|api|脚本|cli/i, icon: 'ph:terminal-window-duotone' },
+        { re: /评审|调研|了解|评估|对比|review/i, icon: 'ph:compass-duotone' },
+        { re: /文档|周报|会议|笔记|总结/i, icon: 'ph:book-open-duotone' },
+      ],
+      mingcute: [
+        { re: /git|branch|分支|pr|merge/i, icon: 'mc:git-branch-fill' },
+        { re: /抖音|视频|film|短剧|剪辑/i, icon: 'mc:movie-fill' },
+        { re: /宣传|市场|推广|韩国|营销|活动/i, icon: 'mc:announcement-fill' },
+        { re: /选题|策划|创意|狂想|灵感/i, icon: 'mc:bulb-fill' },
+        { re: /gemini|gpt|模型|ai|claude|agent|skill/i, icon: 'mc:sparkles-fill' },
+        { re: /插件|plugin|ui|设计|design|美化|卡片|水彩|组件|皮肤|icon|图标/i, icon: 'mc:palette-fill' },
+        { re: /bug|修|fix|debug|报错|error/i, icon: 'mc:bug-fill' },
+        { re: /部署|上线|发布|deploy/i, icon: 'mc:rocket-fill' },
+        { re: /数据|表格|统计|sql|db/i, icon: 'mc:chart-bar-fill' },
+        { re: /测试|核验|实验|test|qa/i, icon: 'mc:flask-fill' },
+        { re: /开发|功能|代码|api|脚本|cli/i, icon: 'mc:code-fill' },
+        { re: /评审|调研|了解|评估|对比|review/i, icon: 'mc:compass-fill' },
+        { re: /文档|周报|会议|笔记|总结/i, icon: 'mc:book-2-fill' },
+      ],
+      fluentEmoji: [
+        { re: /git|branch|分支|pr|merge/i, icon: 'fe:gear' },
+        { re: /抖音|视频|film|短剧|剪辑/i, icon: 'fe:clapper-board' },
+        { re: /宣传|市场|推广|韩国|营销|活动/i, icon: 'fe:loudspeaker' },
+        { re: /选题|策划|创意|狂想|灵感/i, icon: 'fe:light-bulb' },
+        { re: /gemini|gpt|模型|ai|claude|agent|skill/i, icon: 'fe:robot' },
+        { re: /插件|plugin|ui|设计|design|美化|卡片|水彩|组件|皮肤|icon|图标/i, icon: 'fe:artist-palette' },
+        { re: /bug|修|fix|debug|报错|error/i, icon: 'fe:hammer-and-wrench' },
+        { re: /部署|上线|发布|deploy/i, icon: 'fe:rocket' },
+        { re: /数据|表格|统计|sql|db/i, icon: 'fe:bar-chart' },
+        { re: /测试|核验|实验|test|qa/i, icon: 'fe:test-tube' },
+        { re: /开发|功能|代码|api|脚本|cli/i, icon: 'fe:laptop' },
+        { re: /评审|调研|了解|评估|对比|review/i, icon: 'fe:compass' },
+        { re: /文档|周报|会议|笔记|总结/i, icon: 'fe:open-book' },
+      ],
+      emoji: [
+        { re: /git|branch|分支|pr|merge/i, icon: 'em:🌿' },
+        { re: /抖音|视频|film|短剧|剪辑/i, icon: 'em:🎬' },
+        { re: /宣传|市场|推广|韩国|营销|活动/i, icon: 'em:📣' },
+        { re: /选题|策划|创意|狂想|灵感/i, icon: 'em:💡' },
+        { re: /gemini|gpt|模型|ai|claude|agent|skill/i, icon: 'em:🤖' },
+        { re: /插件|plugin|ui|设计|design|美化|卡片|水彩|组件|皮肤|icon|图标/i, icon: 'em:🎨' },
+        { re: /bug|修|fix|debug|报错|error/i, icon: 'em:🛠️' },
+        { re: /部署|上线|发布|deploy/i, icon: 'em:🚀' },
+        { re: /数据|表格|统计|sql|db/i, icon: 'em:📊' },
+        { re: /测试|核验|实验|test|qa/i, icon: 'em:🧪' },
+        { re: /开发|功能|代码|api|脚本|cli/i, icon: 'em:💻' },
+        { re: /评审|调研|了解|评估|对比|review/i, icon: 'em:🧭' },
+        { re: /文档|周报|会议|笔记|总结/i, icon: 'em:📝' },
+      ],
+    };
+
+    const CAT_ICONS_BY_PACK = {
+      solar:       { folder: 'so:folder-bold-duotone', design: 'so:palette-bold-duotone', dev: 'so:code-square-bold-duotone', research: 'so:compass-bold-duotone', docs: 'so:book-2-bold-duotone', general: 'so:chat-round-dots-bold-duotone' },
+      phosphor:    { folder: 'ph:folder-duotone', design: 'ph:palette-duotone', dev: 'ph:terminal-window-duotone', research: 'ph:compass-duotone', docs: 'ph:book-open-duotone', general: 'ph:chats-circle-duotone' },
+      mingcute:    { folder: 'mc:folder-fill', design: 'mc:palette-fill', dev: 'mc:code-fill', research: 'mc:compass-fill', docs: 'mc:book-2-fill', general: 'mc:chat-3-fill' },
+      fluentEmoji: { folder: 'fe:file-folder', design: 'fe:artist-palette', dev: 'fe:laptop', research: 'fe:compass', docs: 'fe:open-book', general: 'fe:speech-balloon' },
+      emoji:       { folder: 'em:📁', design: 'em:🎨', dev: 'em:💻', research: 'em:🧭', docs: 'em:📝', general: 'em:💬' },
+    };
+
+    const SKINS = {
+      frost:      { name: '极简磨砂', swatch: 'linear-gradient(135deg,#e2e8f0,#94a3b8)', c1: '#ffffff', c2: '#cbd5e1', darkC1: '#12141a', darkC2: '#1e222e', opacity: 0.20, angle: 145, accent: '#6366f1' },
+      lavender:   { name: '紫霞冰蓝', swatch: 'linear-gradient(135deg,#d8b4fe,#bae6fd)', c1: '#c084fc', c2: '#7dd3fc', darkC1: '#581c87', darkC2: '#0c4a6e', opacity: 0.36, angle: 135, accent: '#8b5cf6' },
+      aurora:     { name: '极光紫粉', swatch: 'linear-gradient(135deg,#a78bfa,#f472b6)', c1: '#8b5cf6', c2: '#ec4899', darkC1: '#5b21b6', darkC2: '#9d174d', opacity: 0.26, angle: 135, accent: '#a855f7' },
+      diamist:    { name: '晴空雾蓝', swatch: 'linear-gradient(135deg,#38bdf8,#6366f1)', c1: '#38bdf8', c2: '#6366f1', darkC1: '#0c4a6e', darkC2: '#312e81', opacity: 0.25, angle: 150, accent: '#0ea5e9' },
+      sakura:     { name: '樱花奶霜', swatch: 'linear-gradient(135deg,#fbcfe8,#fed7aa)', c1: '#f472b6', c2: '#fdba74', darkC1: '#831843', darkC2: '#7c2d12', opacity: 0.30, angle: 130, accent: '#ec4899' },
+      sand:       { name: '落日琥珀', swatch: 'linear-gradient(135deg,#f59e0b,#fb7185)', c1: '#f59e0b', c2: '#fb7185', darkC1: '#78350f', darkC2: '#881337', opacity: 0.24, angle: 140, accent: '#d97706' },
+      matcha:     { name: '静谧抹茶', swatch: 'linear-gradient(135deg,#34d399,#0d9488)', c1: '#34d399', c2: '#0d9488', darkC1: '#065f46', darkC2: '#115e59', opacity: 0.24, angle: 145, accent: '#10b981' },
+      obsidian:   { name: '深邃暗夜', swatch: 'linear-gradient(135deg,#334155,#0f172a)', c1: '#334155', c2: '#0f172a', darkC1: '#090d16', darkC2: '#1e293b', opacity: 0.52, angle: 160, accent: '#94a3b8' },
+      liveAurora:    { name: '流光极光 · 动', live: true, swatch: 'linear-gradient(135deg,#818cf8,#c084fc,#38bdf8)', c1: '#818cf8', c2: '#38bdf8', c3: '#ec4899', darkC1: '#312e81', darkC2: '#0c4a6e', darkC3: '#831843', opacity: 0.38, angle: 125, accent: '#818cf8' },
+      liveNebula:    { name: '深海星云 · 动', live: true, swatch: 'linear-gradient(135deg,#0f172a,#4f46e5,#06b6d4)', c1: '#1e1b4b', c2: '#4338ca', c3: '#0891b2', darkC1: '#090d1a', darkC2: '#312e81', darkC3: '#155e75', opacity: 0.56, angle: 135, accent: '#38bdf8' },
+      asciiKoiDark:  { name: '黑白锦鲤 · 暗', live: true, asciiKoi: 'dark',  swatch: 'linear-gradient(135deg,#070709 52%,#ffffff 100%)', c1: '#070709', c2: '#0d0d11', darkC1: '#070709', darkC2: '#0d0d11', opacity: 0.06, angle: 160, accent: '#ffffff', forceText: '#f4f4f5' },
+      asciiKoiLight: { name: '黑白锦鲤 · 白', live: true, asciiKoi: 'light', swatch: 'linear-gradient(135deg,#fafafa 52%,#18181b 100%)', c1: '#fafafa', c2: '#f4f4f5', darkC1: '#fafafa', darkC2: '#f4f4f5', opacity: 0.06, angle: 160, accent: '#18181b', forceText: '#09090b' },
+    };
+
+    const CATEGORIES = [
+      { id: 'design',   name: '设计与交互', icon: 'fc:apps',                re: /插件|plugin|ui|设计|design|美化|卡片|css|界面|水彩|组件|皮肤|icon|图标|视觉|动效/i },
+      { id: 'dev',      name: '开发与代码', icon: 'fl:command-line',        re: /开发|功能|git|branch|bug|修|fix|debug|报错|error|重构|代码|api|部署|server|脚本|cli|skill|终端|测试/i },
+      { id: 'research', name: '调研与评审', icon: 'fc:book-open-lightbulb', re: /调研|分析|竞品|评审|review|了解|对比|comparison|评估|研究|核验|交接/i },
+      { id: 'docs',     name: '策划与文档', icon: 'fc:book-star',           re: /策划|选题|宣传|市场|活动|文档|周报|总结|会议|笔记|方案|规划|prd|推广/i },
+      { id: 'general',  name: '其他会话',   icon: 'fc:chat-multiple',       re: null },
+    ];
+
+    const PROJECT_COLORS = ['#6366f1','#ec4899','#0ea5e9','#10b981','#f59e0b','#a855f7','#f97316','#f43f5e','#06b6d4','#14b8a6'];
+
+    const EDGE_LABELS = {
+      'left-outside':  '窗口左外侧',
+      'left-inside':   '窗口左内侧',
+      'right-outside': '窗口右外侧',
+      'right-inside':  '窗口右内侧',
+    };
+
+    function isValidIcon(name) {
+      if (!name) return false;
+      if (name.startsWith('img:')) {
+        const id = name.slice(4);
+        return (state.prefs.customIcons || []).some(x => x.id === id);
+      }
+      return Boolean(name.startsWith('em:') || ILLUSTRATED[name] || ICONS[name]);
+    }
+
+    function svg(name, cls = 'ico', colored = false, customColor = '') {
+      if (typeof name === 'string' && name.startsWith('img:')) {
+        const id = name.slice(4);
+        const found = (state.prefs.customIcons || []).find(x => x.id === id);
+        if (found && found.dataUrl) {
+          return `<img class="ico-custom-img" src="${found.dataUrl}" alt="" />`;
+        }
+      }
+      if (typeof name === 'string' && name.startsWith('em:')) {
+        const sizeCls = cls.includes('ico-xs') ? 'ico-emoji ico-xs' : (cls.includes('ico-sm') ? 'ico-emoji ico-sm' : 'ico-emoji');
+        return `<span class="${sizeCls}">${esc(name.slice(3))}</span>`;
+      }
+      const ill = ILLUSTRATED[name];
+      if (ill) {
+        const sizeCls = cls.includes('ico-xs') ? 'ico-illust ico-xs' : (cls.includes('ico-sm') ? 'ico-illust ico-sm' : 'ico-illust');
+        let style = '';
+        if (ill.colored) {
+          const col = customColor || (colored ? ill.color : '');
+          if (col) style = ` style="color:${col};"`;
+        }
+        return `<svg class="${sizeCls}"${style} viewBox="${ill.vb}">${ill.body}</svg>`;
+      }
+      let style = '';
+      if (colored) {
+        const col = customColor || ICON_COLORS[name] || '';
+        if (col) {
+          style = ` style="color:${col};--ico-fill:${col}24;"`;
+        }
+      }
+      return `<svg class="${cls}"${style} viewBox="0 0 24 24">${ICONS[name] || ICONS.sparkles}</svg>`;
+    }
+
+    function renderIconPickerHtml(selectedKey, activeTab) {
+      const emojiKeys = EMOJI_PRESETS.map(e => 'em:' + e);
+      const customKeys = (state.prefs.customIcons || []).map(x => 'img:' + x.id);
+      const map = {
+        solar: SOLAR_KEYS,
+        phosphor: PHOSPHOR_KEYS,
+        mingcute: MINGCUTE_KEYS,
+        fluentEmoji: FLUENT_EMOJI_KEYS,
+        emoji: emojiKeys,
+        custom: customKeys,
+      };
+      const keys = map[activeTab] || SOLAR_KEYS;
+      const curCustomEmoji = selectedKey.startsWith('em:') ? selectedKey.slice(3) : '';
+      return `
+        <div class="ico-tabs">
+          <button type="button" class="ico-tab ${activeTab==='solar'?'on':''}" data-itab="solar">双色</button>
+          <button type="button" class="ico-tab ${activeTab==='phosphor'?'on':''}" data-itab="phosphor">简约</button>
+          <button type="button" class="ico-tab ${activeTab==='mingcute'?'on':''}" data-itab="mingcute">圆润</button>
+          <button type="button" class="ico-tab ${activeTab==='fluentEmoji'?'on':''}" data-itab="fluentEmoji">插画</button>
+          <button type="button" class="ico-tab ${activeTab==='emoji'?'on':''}" data-itab="emoji">Emoji</button>
+          ${customKeys.length ? `<button type="button" class="ico-tab ${activeTab==='custom'?'on':''}" data-itab="custom">我的</button>` : ''}
+        </div>
+        ${activeTab === 'emoji' ? `<input class="pop-input" id="custom-em-input" placeholder="也可直接输入任意系统 Emoji（⌃⌘Space）" value="${esc(curCustomEmoji)}" style="margin-bottom:6px;" />` : ''}
+        <div class="ico-picker">
+          ${keys.map(k => `<button type="button" class="ico-opt ${k===selectedKey?'sel':''}" data-i="${esc(k)}" title="${esc(k)}">${svg(k,'ico',true)}</button>`).join('')}
+        </div>
+      `;
+    }
+
+    function mountIconPicker(container, getSelected, onSelect) {
+      const cur = getSelected() || '';
+      let tab = cur.startsWith('em:') ? 'emoji'
+        : cur.startsWith('ph:') ? 'phosphor'
+        : cur.startsWith('mc:') ? 'mingcute'
+        : cur.startsWith('fe:') ? 'fluentEmoji'
+        : 'solar';
+      const draw = () => {
+        container.innerHTML = renderIconPickerHtml(getSelected(), tab);
+        container.querySelectorAll('[data-itab]').forEach(b => b.onclick = () => {
+          tab = b.dataset.itab;
+          draw();
+        });
+        const emIn = container.querySelector('#custom-em-input');
+        if (emIn) {
+          emIn.oninput = () => {
+            const v = emIn.value.trim();
+            if (v) onSelect('em:' + v);
+          };
+        }
+        container.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+          onSelect(b.dataset.i);
+          if (emIn && b.dataset.i.startsWith('em:')) emIn.value = b.dataset.i.slice(3);
+          container.querySelectorAll('[data-i]').forEach(x => x.classList.toggle('sel', x === b));
+        });
+      };
+      draw();
+    }
+
+    let reqSeq = 0;
+    const pending = new Map();
+    window.__bridgeResolve = (id, data) => {
+      const fn = pending.get(id);
+      if (fn) { pending.delete(id); fn(data); }
+    };
+    window.__onNativeSnap = (pinned, edge) => {
+      state.pinned = Boolean(pinned);
+      if (edge) state.snapEdge = edge;
+      render();
+      toast(state.pinned ? `已吸附 · ${EDGE_LABELS[state.snapEdge] || edge}` : '自由悬浮模式');
+    };
+    window.__applyExternalPrefs = (prefs) => {
+      if (prefs && typeof prefs === 'object') {
+        const wasQuota = Boolean(state.prefs.quotaEnabled);
+        state.prefs = { ...state.prefs, ...prefs };
+        applySkin();
+        render();
+        if (!wasQuota && state.prefs.quotaEnabled) loadQuotas();
+      }
+    };
+    window.__setWallpaper = (dataUrl) => {
+      state.wallpaperDataUrl = dataUrl || '';
+      extractWallpaperTint(state.wallpaperDataUrl);
+      render();
+    };
+    window.__setCollapsed = (val) => {
+      state.collapsed = Boolean(val);
+      render();
+    };
+    window.__focusSearch = () => {
+      const s = document.getElementById('search');
+      if (s) { s.focus(); s.select(); }
+    };
+    window.__openCmdPalette = () => openCmdPalette();
+    window.__toast = (msg) => toast(msg);
+    window.__setExternalDragOver = (on) => {
+      document.getElementById('ext-drop')?.classList.toggle('open', Boolean(on));
+    };
+    window.__onExternalDropText = (text) => {
+      openCreateModal(null, text);
+    };
+    window.__triggerQuickTile = (idx) => {
+      const tiles = [...document.querySelectorAll('.favs .fav:not(.add-tile)')];
+      if (tiles[idx]) tiles[idx].click();
+    };
+    window.__quickPinCurrent = async () => {
+      const target = state.sessions.find(s => s.key === state.activeKey)
+        || state.sessions.find(s => s.running)
+        || state.sessions[0];
+      if (!target) return;
+      const m = meta(target);
+      const next = !m.pinned;
+      if (target.source === 'agy') {
+        target.pinned = next;
+        await native('updateAntigravity', { conversationId: target.id, annotations: { pinned: next } });
+      }
+      const r = await native('saveStyle', { key: target.key, localPinned: next });
+      if (r.styles) state.styles = r.styles;
+      render();
+      toast(next ? `已快速置顶 · ${m.title.slice(0, 12)}` : `已取消置顶 · ${m.title.slice(0, 12)}`);
+    };
+    window.__replaySplash = () => {
+      const el = document.getElementById('splash');
+      if (!el) return;
+      el.style.display = 'flex';
+      el.classList.remove('leaving');
+      const p = el.querySelector('.hello-path');
+      const d = el.querySelector('.hello-dot');
+      const sub = el.querySelector('.splash-sub');
+      [p, d, sub].forEach(n => { if (n) { n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; } });
+      runSplash();
+    };
+    function native(action, payload = {}) {
+      return new Promise((resolve) => {
+        const reqId = 'q' + (++reqSeq);
+        const timer = setTimeout(() => {
+          if (!pending.has(reqId)) return;
+          pending.delete(reqId);
+          resolve({ error: 'timeout', ok: false });
+        }, 12000);
+        pending.set(reqId, (data) => {
+          clearTimeout(timer);
+          resolve(data == null ? { error: 'empty', ok: false } : data);
+        });
+        try {
+          if (!window.webkit || !window.webkit.messageHandlers || !window.webkit.messageHandlers.bridge) {
+            throw new Error('missing bridge');
+          }
+          window.webkit.messageHandlers.bridge.postMessage({ action, reqId, ...payload });
+        } catch (e) {
+          clearTimeout(timer);
+          pending.delete(reqId);
+          resolve({ error: 'bridge-missing', ok: false });
+        }
+      });
+    }
+
+    const state = {
+      sessions: [],
+      styles: {},
+      prefs: {
+        skin: 'frost',
+        customColor1: '',
+        customColor2: '',
+        customOpacity: null,
+        customAngle: 140,
+        grain: true,
+        fontSize: 12,
+        iconSize: 16,
+        iconPack: 'none', // none | solar | phosphor | mingcute | fluentEmoji | emoji
+        sortBy: 'recent', // recent | runningFirst | title | oldest
+        filterBy: 'all',  // all | running | pinned | today | week
+        customAccent: '',
+        viewMode: 'grouped', // grouped | flat | grid
+        space: 'agy',
+        shelfOpen: false,
+        note: '',
+        bookmarks: [
+          { title: 'GitHub', url: 'https://github.com' },
+          { title: 'Lucide', url: 'https://lucide-animated.com' },
+        ],
+        projects: [],
+        folded: {},
+      },
+      selectedProjectId: null,
+      search: '',
+      activeKey: null,
+      kbdIndex: -1,
+      unreadKeys: new Set(),
+      pinned: true,
+      snapEdge: 'left-outside',
+      collapsed: false,
+      wallpaperDataUrl: '',
+      wallpaperTint: '',
+      quotas: null,
+      bridgeStatus: null,
+      dismissedBridgeBanner: false,
+    };
+
+    function hexToRgba(hex, alpha) {
+      const clean = (hex || '#6366f1').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+      const n = parseInt(full, 16);
+      const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function ensureReadableAccent(hex, isDark) {
+      const clean = (hex || '#6366f1').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+      if (!/^[0-9a-fA-F]{6}$/.test(full)) return isDark ? '#818cf8' : '#4f46e5';
+      const n = parseInt(full, 16);
+      let r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+      let h = 0, s = 0, l = (max + min) / 2;
+      if (d !== 0) {
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+        else if (max === g) h = ((b - r) / d + 2) / 6;
+        else h = ((r - g) / d + 4) / 6;
+      }
+      // If nearly grayscale (white/black/gray), fall back to crisp indigo
+      if (s < 0.12) return isDark ? '#818cf8' : '#4f46e5';
+      // Clamp lightness so accent is ALWAYS crisp & readable on light or dark popovers and with white button text
+      if (isDark) {
+        l = Math.max(0.58, Math.min(0.72, l));
+        s = Math.max(0.55, s);
+      } else {
+        l = Math.max(0.32, Math.min(0.44, l));
+        s = Math.max(0.52, s);
+      }
+      const hue2rgb = (p, q, t) => {
+        if (t < 0) t += 1; if (t > 1) t -= 1;
+        if (t < 1/6) return p + (q - p) * 6 * t;
+        if (t < 1/2) return q;
+        if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+        return p;
+      };
+      const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      const p = 2 * l - q;
+      const toHex = x => Math.round(x * 255).toString(16).padStart(2, '0');
+      return '#' + toHex(hue2rgb(p, q, h + 1/3)) + toHex(hue2rgb(p, q, h)) + toHex(hue2rgb(p, q, h - 1/3));
+    }
+
+    function applySkin() {
+      const spaceSkins = state.prefs.perSpaceSkin ? (state.prefs.spaceSkins || {}) : {};
+      const spOverride = spaceSkins[state.prefs.space] || {};
+      const skinKey = spOverride.skin || state.prefs.skin || 'frost';
+      const skin = SKINS[skinKey] || SKINS.frost;
+      const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const frosted = state.prefs.frosted !== false;
+      const c1 = spOverride.c1 || state.prefs.customColor1 || (isDark ? skin.darkC1 : skin.c1);
+      const c2 = spOverride.c2 || state.prefs.customColor2 || (isDark ? skin.darkC2 : skin.c2);
+      const op = typeof state.prefs.customOpacity === 'number' ? state.prefs.customOpacity : skin.opacity;
+      const angle = typeof state.prefs.customAngle === 'number' ? state.prefs.customAngle : skin.angle;
+      const baseSolid = isDark ? '#181a20' : '#f5f6fa';
+      const c3 = isDark ? skin.darkC3 : skin.c3;
+      const grad = (skin.live && c3 && !state.prefs.customColor1)
+        ? `linear-gradient(${angle}deg, ${hexToRgba(c1, op)} 0%, ${hexToRgba(c2, op * 0.92)} 50%, ${hexToRgba(c3, op * 0.88)} 100%)`
+        : `linear-gradient(${angle}deg, ${hexToRgba(c1, op)} 0%, ${hexToRgba(c2, op * 0.85)} 100%)`;
+      const bg = frosted
+        ? grad
+        : (skin.live && c3 && !state.prefs.customColor1
+            ? `linear-gradient(${angle}deg, ${hexToRgba(c1, Math.max(op, 0.42))} 0%, ${hexToRgba(c2, Math.max(op, 0.36))} 50%, ${hexToRgba(c3, Math.max(op, 0.32))} 100%), ${baseSolid}`
+            : `linear-gradient(${angle}deg, ${hexToRgba(c1, Math.max(op, 0.35))} 0%, ${hexToRgba(c2, Math.max(op * 0.85, 0.25))} 100%), ${baseSolid}`);
+
+      const root = document.documentElement;
+      root.style.setProperty('--skin-bg', bg);
+      root.style.setProperty('--skin-tint', bg);
+      const rawAccent = state.prefs.customAccent || state.prefs.customColor1 || (state.prefs.wallpaperEnabled && state.wallpaperTint) || skin.accent;
+      const accent = ensureReadableAccent(rawAccent, isDark);
+      root.style.setProperty('--accent', accent);
+      root.style.setProperty('--accent-soft', hexToRgba(accent, 0.16));
+      const fs = typeof state.prefs.fontSize === 'number' ? state.prefs.fontSize : 12;
+      root.style.setProperty('--font-size', fs + 'px');
+      const isz = typeof state.prefs.iconSize === 'number' ? state.prefs.iconSize : 16;
+      root.style.setProperty('--icon-size', isz + 'px');
+      const textCol = state.prefs.customTextColor || skin.forceText || '';
+      if (textCol) {
+        root.style.setProperty('--fg', textCol);
+        root.style.setProperty('--fg-2', hexToRgba(textCol, 0.72));
+        root.style.setProperty('--fg-3', hexToRgba(textCol, 0.48));
+      } else {
+        root.style.removeProperty('--fg');
+        root.style.removeProperty('--fg-2');
+        root.style.removeProperty('--fg-3');
+      }
+      if (typeof syncAsciiKoiEngine === 'function') syncAsciiKoiEngine(skin.asciiKoi || '');
+    }
+
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applySkin);
+
+    function hash(s) {
+      let h = 0;
+      for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+      return h;
+    }
+
+    function autoCategory(s) {
+      if (state.prefs.autoCategorize === false) return CATEGORIES[CATEGORIES.length - 1];
+      const hidden = new Set(state.prefs.hiddenCategories || []);
+      const txt = `${s.title || ''} ${s.summary || ''}`;
+      for (const c of CATEGORIES) {
+        if (c.re && !hidden.has(c.id) && c.re.test(txt)) return c;
+      }
+      return CATEGORIES[CATEGORIES.length - 1];
+    }
+
+    function getProjects() {
+      return Array.isArray(state.prefs.projects) ? state.prefs.projects : [];
+    }
+
+    function autoProjectFolders() {
+      // Group sessions by real groupId / projectId / Codex cwd, sorted by latest activity like AGY
+      const grouped = new Map();
+      for (const s of state.sessions) {
+        const gid = (s.groupId || '').trim();
+        const pid = gid || (s.projectId || '').trim();
+        if (!pid || pid === 'outside-of-project') continue;
+        if (!grouped.has(pid)) grouped.set(pid, []);
+        grouped.get(pid).push(s);
+      }
+      const pack = state.prefs.iconPack || 'none';
+      const folderIcon = CAT_ICONS_BY_PACK[pack === 'none' ? 'solar' : pack]?.folder || 'so:folder-bold-duotone';
+      const folders = [];
+      const hidden = new Set(state.prefs.hiddenCategories || []);
+      for (const [pid, list] of grouped.entries()) {
+        if (getProjects().some(p => p.id === pid)) continue;
+        if (hidden.has('proj:' + pid)) continue;
+        const isHexId = /^[0-9a-f]{6,}$/i.test(pid) || /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(pid);
+        const autoMeta = state.prefs.autoProjMeta?.[pid] || {};
+        const savedName = (autoMeta.name || '').trim();
+        const isLegacyCodeName = /^项目\s*[0-9a-f]{4,}$/i.test(savedName);
+        const customName = (savedName && !isLegacyCodeName) ? savedName : '';
+        // Use real projectName from Antigravity/Codex/Claude first; fallback cleanly if unknown
+        const realName = (list.find(x => x.projectName)?.projectName || '').trim();
+        let derivedName = realName || pid;
+        if (!realName && isHexId) {
+          const sampleTitle = (list[0]?.title || '').trim();
+          derivedName = sampleTitle ? (sampleTitle.length > 10 ? sampleTitle.slice(0, 10) + '…' : sampleTitle) : '未命名项目';
+        }
+        const latestAt = list.reduce((mx, x) => ((x.updatedAt || '') > mx ? (x.updatedAt || '') : mx), '');
+        folders.push({
+          id: 'proj:' + pid,
+          name: customName || derivedName,
+          icon: autoMeta.icon || folderIcon,
+          color: autoMeta.color || PROJECT_COLORS[hash(pid) % PROJECT_COLORS.length],
+          isProject: true,
+          isAutoProject: true,
+          projectId: pid,
+          latestAt,
+        });
+      }
+      const sortBy = state.prefs.sortBy || 'recent';
+      if (sortBy === 'title') {
+        folders.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+      } else if (sortBy === 'oldest') {
+        folders.sort((a, b) => (a.latestAt || '').localeCompare(b.latestAt || ''));
+      } else {
+        folders.sort((a, b) => (b.latestAt || '').localeCompare(a.latestAt || ''));
+      }
+      return folders;
+    }
+
+    function allCategories() {
+      const hidden = new Set(state.prefs.hiddenCategories || []);
+      const custom = getProjects().map(p => ({
+        id: 'proj:' + p.id,
+        name: p.name,
+        icon: p.icon || 'folder',
+        color: p.color || '#6366f1',
+        isProject: true,
+        projectId: p.id,
+      }));
+      const builtinCats = state.prefs.autoCategorize === false
+        ? [CATEGORIES[CATEGORIES.length - 1]]
+        : CATEGORIES.filter(c => !hidden.has(c.id) || c.id === 'general');
+      const merged = [...custom, ...autoProjectFolders(), ...builtinCats];
+      const order = Array.isArray(state.prefs.folderOrder) ? state.prefs.folderOrder : [];
+      if (!order.length) return merged;
+      const idxMap = new Map(order.map((id, i) => [id, i]));
+      return merged.slice().sort((a, b) => {
+        const ia = idxMap.has(a.id) ? idxMap.get(a.id) : 9999;
+        const ib = idxMap.has(b.id) ? idxMap.get(b.id) : 9999;
+        return ia - ib;
+      });
+    }
+
+    function autoIcon(s, cat) {
+      const pack = state.prefs.iconPack || 'solar';
+      const rules = SMART_ICON_RULES_MAP[pack] || SMART_ICON_RULES_MAP.solar;
+      const txt = `${s.title || ''} ${s.summary || ''}`;
+      for (const r of rules) {
+        if (r.re.test(txt)) return r.icon;
+      }
+      const catMap = CAT_ICONS_BY_PACK[pack] || CAT_ICONS_BY_PACK.solar;
+      return catMap[cat.id] || catMap.general;
+    }
+
+    function meta(s) {
+      const st = state.styles[s.key] || {};
+      const cats = allCategories();
+      let cat = cats.find(c => c.id === st.category);
+      // Smart Rules: match user project folders with configured keywords (comma-separated)
+      if (!cat) {
+        const hay = `${st.customTitle || s.title || ''} ${s.summary || ''}`.toLowerCase();
+        for (const p of getProjects()) {
+          if (!p.keywords) continue;
+          const kws = String(p.keywords).split(/[,，\s]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+          if (kws.some(kw => hay.includes(kw))) {
+            cat = cats.find(c => c.id === 'proj:' + p.id);
+            if (cat) break;
+          }
+        }
+      }
+      const effPid = (s.groupId || '').trim() || (s.projectId || '').trim();
+      if (!cat && effPid && effPid !== 'outside-of-project') {
+        cat = cats.find(c => c.id === 'proj:' + effPid);
+      }
+      if (!cat) cat = autoCategory(s);
+      const hasCustomIcon = isValidIcon(st.icon);
+      const icon = hasCustomIcon ? st.icon : autoIcon(s, cat);
+      const starred = (typeof st.localStarred === 'boolean') ? st.localStarred : Boolean(s.starred);
+      return {
+        icon,
+        hasCustomIcon,
+        category: cat,
+        title: st.customTitle || s.title || 'Session',
+        pinned: Boolean(s.pinned || st.localPinned),
+        starred,
+      };
+    }
+
+    function relTime(iso) {
+      if (!iso) return '';
+      const ts = Date.parse(iso);
+      if (Number.isNaN(ts)) return '';
+      const diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+      if (diff < 60) return '刚刚';
+      if (diff < 3600) return `${Math.floor(diff / 60)}m`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
+      if (diff < 86400 * 2) return '昨天';
+      if (diff < 86400 * 7) return `${Math.floor(diff / 86400)}d`;
+      const d = new Date(ts);
+      return `${d.getMonth() + 1}/${d.getDate()}`;
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    let toastTimer = null;
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
+    }
+
+    async function persistPrefs(patch) {
+      Object.assign(state.prefs, patch);
+      applySkin();
+      await native('savePrefs', patch);
+    }
+
+    async function load() {
+      const incArch = state.prefs.filterBy === 'archived';
+      const res = await native('loadSessions', { includeArchived: incArch });
+      if (!res || res.pending) return;
+      if (res.error && !Array.isArray(res.sessions)) {
+        toast('会话列表暂时没有返回，几秒后会再试');
+        if (!document.querySelector('.shell')) render();
+        return;
+      }
+      state.sessions = res.sessions || [];
+      state.styles = res.styles || {};
+      if (res.prefs && typeof res.prefs === 'object') {
+        state.prefs = { ...state.prefs, ...res.prefs };
+      }
+      state.unreadKeys = new Set(res.unreadKeys || []);
+      state.pinned = res.pinned !== false;
+      state.snapEdge = res.snapEdge || 'left-outside';
+      state.collapsed = Boolean(res.collapsed);
+      if (res.bridgeStatus) {
+        state.bridgeStatus = res.bridgeStatus;
+        if (res.bridgeStatus.ready) state.dismissedBridgeBanner = false;
+      }
+      applySkin();
+      render();
+    }
+
+    async function toggleStar(s) {
+      if (!s) return;
+      const next = !meta(s).starred;
+      s.starred = next;
+      if (s.source === 'agy') {
+        await native('updateAntigravity', { conversationId: s.id, annotations: { starred: next } });
+      }
+      const r = await native('saveStyle', { key: s.key, localStarred: next });
+      if (r.styles) state.styles = r.styles;
+      render();
+      toast(next ? '已点亮星标' : '已取消星标');
+    }
+
+    async function jump(s) {
+      if (!s) return;
+      state.activeKey = s.key;
+      state.unreadKeys.delete(s.key);
+      hidePreview();
+      render();
+      const res = await native('jumpSession', { id: s.id, source: s.source, appName: s.appName || '' });
+      if (s.source === 'agy') {
+        if (res.ok) {
+          toast(`已切到 · ${meta(s).title}`);
+        } else {
+          await native('copyText', { text: meta(s).title });
+          state.dismissedBridgeBanner = false;
+          render();
+          toast('跳转未就绪：点击顶部黄色提示条 10 秒修复');
+        }
+      } else {
+        toast(`已切到 ${res.app || s.source}`);
+      }
+    }
+
+    function closePop() {
+      const pop = document.getElementById('pop');
+      pop.classList.remove('open', 'clear');
+      pop.innerHTML = '';
+    }
+
+    function openBridgeGuide() {
+      const st = state.bridgeStatus || {};
+      const installed = Boolean(st.pluginInstalled);
+      const ready = Boolean(st.ready);
+      const pop = document.getElementById('pop');
+      pop.innerHTML = `
+        <div class="pop">
+          <div class="pop-head">
+            <span>开启 Antigravity 一键跳转</span>
+            <button class="tbtn" id="p-x">${svg('close','ico-sm')}</button>
+          </div>
+          <div style="font-size:11px;color:var(--fg-2);margin-bottom:9px;line-height:1.5;">
+            Antigravity 更新或首次安装后，按下面 2 步连接即可恢复点击秒切对话（其余功能如列表、分类、搜索不受影响）。
+          </div>
+          <div class="guide-step">
+            <div class="guide-step-head">
+              <span>1. 安装 SideDeck 跳转组件</span>
+              <span class="${installed ? 'badge-ok' : 'badge-warn'}">${installed ? '已安装 ✓' : '未安装'}</span>
+            </div>
+            <div style="font-size:11px;color:var(--fg-2);">
+              ${installed ? '跳转组件已在本地就绪，无需重复安装。' : '点击下方按钮自动安装到 Antigravity 插件目录。'}
+            </div>
+            ${!installed ? `<button class="pbtn pri" id="bg-install" style="margin-top:6px;">一键自动安装</button>` : ''}
+          </div>
+          <div class="guide-step">
+            <div class="guide-step-head">
+              <span>2. 在 Antigravity 中开启连接</span>
+              <span class="${ready ? 'badge-ok' : 'badge-warn'}">${ready ? '已连接 ✓' : '待开启'}</span>
+            </div>
+            <div style="font-size:11px;color:var(--fg-2);">
+              打开 Antigravity → 左侧 <strong>Plugins</strong> → 开启 <strong>SideDeck Navigation</strong>（若刚升级 AGY，请关闭再重开一次，并点开「SideDeck 跳转桥」）。
+            </div>
+          </div>
+          <div class="pop-acts" style="justify-content:space-between;">
+            <button class="pbtn" id="bg-open-agy">打开 Antigravity</button>
+            <div style="display:flex;gap:5px;">
+              <button class="pbtn" id="bg-check">立即检测</button>
+              <button class="pbtn pri" id="bg-done">知道了</button>
+            </div>
+          </div>
+        </div>
+      `;
+      pop.classList.add('open');
+      pop.onclick = (e) => { if (e.target === pop) closePop(); };
+      pop.querySelector('#p-x').onclick = closePop;
+      pop.querySelector('#bg-done').onclick = closePop;
+      pop.querySelector('#bg-open-agy').onclick = () => native('openApp', { appName: 'Antigravity' });
+      pop.querySelector('#bg-install')?.addEventListener('click', async () => {
+        const r = await native('installBridge');
+        state.bridgeStatus = r;
+        toast(r.installOk
+          ? (r.nodeFound === false ? '组件已复制，但没找到 Node.js。装好 Node 后再重启 Antigravity' : '跳转组件已安装，请重启一次 Antigravity')
+          : '安装失败。请确认应用包里有 sidedeck-bridge，并且可以写入用户目录下的 .gemini/config/plugins');
+        openBridgeGuide();
+      });
+      pop.querySelector('#bg-check').onclick = async () => {
+        const r = await native('checkBridge');
+        state.bridgeStatus = r;
+        render();
+        if (r.ready) {
+          closePop();
+          toast('Antigravity 跳转已恢复 ✓');
+        } else {
+          openBridgeGuide();
+          toast('尚未检测到连接，请确认插件已开启');
+        }
+      };
+    }
+
+    function openPinMenu() {
+      const pop = document.getElementById('pop');
+      pop.innerHTML = `
+        <div class="pop">
+          <div class="pop-head">
+            <span>窗口吸附位置</span>
+            <button class="tbtn" id="p-x">${svg('close','ico-sm')}</button>
+          </div>
+          <div class="edge-grid">
+            ${Object.entries(EDGE_LABELS).map(([k, lbl]) => `
+              <button class="edge-btn ${state.pinned && state.snapEdge === k ? 'sel' : ''}" data-edge="${k}">${lbl}</button>
+            `).join('')}
+          </div>
+          <div class="pop-acts">
+            <button class="pbtn" id="p-free">取消吸附（自由悬浮）</button>
+          </div>
+        </div>
+      `;
+      pop.classList.add('open');
+      pop.onclick = (e) => { if (e.target === pop) closePop(); };
+      pop.querySelector('#p-x').onclick = closePop;
+      pop.querySelectorAll('[data-edge]').forEach(b => b.onclick = async () => {
+        const r = await native('setPinMode', { edge: b.dataset.edge });
+        state.pinned = r.pinned;
+        state.snapEdge = r.snapEdge;
+        closePop();
+        render();
+        toast(`已吸附 · ${EDGE_LABELS[state.snapEdge]}`);
+      });
+      pop.querySelector('#p-free').onclick = async () => {
+        const r = await native('setPinMode', { pinned: false });
+        state.pinned = r.pinned;
+        closePop();
+        render();
+        toast('已改为自由悬浮');
+      };
+    }
+
+    const SORT_OPTIONS = [
+      { id: 'recent',       name: '最近活跃' },
+      { id: 'runningFirst', name: '运行中优先' },
+      { id: 'title',        name: '标题 A → Z' },
+      { id: 'oldest',       name: '最早更新' },
+    ];
+
+    const STATUS_TAGS = {
+      wip:     { label: '进行中', color: '#3b82f6', bg: 'rgba(59,130,246,0.14)' },
+      review:  { label: '待验收', color: '#f59e0b', bg: 'rgba(245,158,11,0.15)' },
+      blocked: { label: '阻塞',   color: '#ef4444', bg: 'rgba(239,68,68,0.14)' },
+      done:    { label: '已完成', color: '#10b981', bg: 'rgba(16,185,129,0.14)' },
+    };
+
+    const FILTER_OPTIONS = [
+      { id: 'all',      name: '全部状态' },
+      { id: 'running',  name: '仅运行中' },
+      { id: 'starred',  name: '仅已星标' },
+      { id: 'pinned',   name: '仅已置顶' },
+      { id: 'tagged',   name: '仅带标签' },
+      { id: 'today',    name: '今天活跃' },
+      { id: 'week',     name: '近 7 天' },
+      { id: 'archived', name: '已归档' },
+    ];
+
+    function openFilterModal() {
+      const curSort = state.prefs.sortBy || 'recent';
+      const curFilter = state.prefs.filterBy || 'all';
+      const curMode = state.prefs.viewMode || 'grouped';
+      const pop = document.getElementById('pop');
+      pop.innerHTML = `
+        <div class="pop">
+          <div class="pop-head">
+            <span>视图、排序与筛选</span>
+            <button class="tbtn" id="p-x">${svg('close','ico-sm')}</button>
+          </div>
+          <div class="pop-label">排列视图</div>
+          <div class="ico-tabs" style="margin-bottom:8px;">
+            <button class="ico-tab ${curMode==='grouped'?'on':''}" data-vmode="grouped">文件夹分组</button>
+            <button class="ico-tab ${curMode==='flat'?'on':''}" data-vmode="flat">时间线</button>
+            <button class="ico-tab ${curMode==='grid'?'on':''}" data-vmode="grid">纯图标阵</button>
+          </div>
+          <div class="pop-label">排序方式</div>
+          <div class="edge-grid">
+            ${SORT_OPTIONS.map(o => `<button class="edge-btn ${curSort === o.id ? 'sel' : ''}" data-sort="${o.id}">${o.name}</button>`).join('')}
+          </div>
+          <div class="pop-label">筛选条件</div>
+          <div class="edge-grid">
+            ${FILTER_OPTIONS.map(o => `<button class="edge-btn ${curFilter === o.id ? 'sel' : ''}" data-flt="${o.id}">${o.name}</button>`).join('')}
+          </div>
+          <div class="pop-acts">
+            <button class="pbtn" id="flt-reset">恢复默认</button>
+            <button class="pbtn pri" id="flt-done">完成</button>
+          </div>
+        </div>
+      `;
+      pop.classList.add('open', 'clear');
+      pop.onclick = (e) => { if (e.target === pop) closePop(); };
+      pop.querySelector('#p-x').onclick = closePop;
+      pop.querySelector('#flt-done').onclick = closePop;
+      pop.querySelectorAll('[data-vmode]').forEach(b => b.onclick = async () => {
+        await persistPrefs({ viewMode: b.dataset.vmode });
+        openFilterModal();
+        render();
+      });
+      pop.querySelectorAll('[data-sort]').forEach(b => b.onclick = async () => {
+        await persistPrefs({ sortBy: b.dataset.sort });
+        openFilterModal();
+        render();
+      });
+      pop.querySelectorAll('[data-flt]').forEach(b => b.onclick = async () => {
+        await persistPrefs({ filterBy: b.dataset.flt });
+        if (b.dataset.flt === 'archived') await load();
+        openFilterModal();
+        render();
+      });
+      pop.querySelector('#flt-reset').onclick = async () => {
+        state.selectedProjectId = null;
+        await persistPrefs({ viewMode: 'grouped', sortBy: 'recent', filterBy: 'all' });
+        closePop();
+        render();
+        toast('已恢复默认视图与筛选');
+      };
+    }
+
+    function openSkinModal() {
+      const skin = SKINS[state.prefs.skin] || SKINS.frost;
+      const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const curC1 = state.prefs.customColor1 || (isDark ? skin.darkC1 : skin.c1);
+      const curC2 = state.prefs.customColor2 || (isDark ? skin.darkC2 : skin.c2);
+      const curOp = typeof state.prefs.customOpacity === 'number' ? state.prefs.customOpacity : skin.opacity;
+      const curAngle = typeof state.prefs.customAngle === 'number' ? state.prefs.customAngle : skin.angle;
+      const curFs = typeof state.prefs.fontSize === 'number' ? state.prefs.fontSize : 12;
+      const curIsz = typeof state.prefs.iconSize === 'number' ? state.prefs.iconSize : 15;
+      const curPack = state.prefs.iconPack || 'fluent';
+      const grainOn = state.prefs.grain !== false;
+
+      const pop = document.getElementById('pop');
+      pop.innerHTML = `
+        <div class="pop">
+          <div class="pop-head">
+            <span>外观 · 调色、字号与图标</span>
+            <button class="tbtn" id="p-x">${svg('close','ico-sm')}</button>
+          </div>
+          <div class="skin-grid">
+            ${Object.entries(SKINS).map(([k, sk]) => `
+              <button class="skin-card ${state.prefs.skin === k && !state.prefs.customColor1 ? 'sel' : ''}" data-sk="${k}">
+                <span class="skin-dot" style="background:${sk.swatch}"></span>
+                <span>${sk.name}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div class="pop-label">默认图标套（也可右键单个自由混搭）</div>
+          <div class="ico-tabs" style="margin-bottom:8px;">
+            <button type="button" class="ico-tab ${curPack==='solar'?'on':''}" data-pack="solar">双色</button>
+            <button type="button" class="ico-tab ${curPack==='phosphor'?'on':''}" data-pack="phosphor">简约</button>
+            <button type="button" class="ico-tab ${curPack==='mingcute'?'on':''}" data-pack="mingcute">圆润</button>
+            <button type="button" class="ico-tab ${curPack==='fluentEmoji'?'on':''}" data-pack="fluentEmoji">插画</button>
+            <button type="button" class="ico-tab ${curPack==='emoji'?'on':''}" data-pack="emoji">Emoji</button>
+          </div>
+          <div class="pop-label">双色渐变</div>
+          <div class="color-row">
+            <label class="color-chip">
+              <input type="color" id="c1-pick" value="${curC1}" />
+              <span>主色</span>
+            </label>
+            <label class="color-chip">
+              <input type="color" id="c2-pick" value="${curC2}" />
+              <span>副色</span>
+            </label>
+          </div>
+          <div class="slider-row">
+            <span>浓淡</span>
+            <input type="range" id="op-range" min="0.04" max="0.85" step="0.02" value="${curOp}" />
+            <span id="op-val" style="width:32px;text-align:right;">${Math.round(curOp * 100)}%</span>
+          </div>
+          <div class="slider-row">
+            <span>角度</span>
+            <input type="range" id="ang-range" min="0" max="360" step="5" value="${curAngle}" />
+            <span id="ang-val" style="width:32px;text-align:right;">${curAngle}°</span>
+          </div>
+          <div class="slider-row">
+            <span>字号</span>
+            <input type="range" id="fs-range" min="10.5" max="15" step="0.5" value="${curFs}" />
+            <span id="fs-val" style="width:32px;text-align:right;">${curFs}px</span>
+          </div>
+          <div class="slider-row">
+            <span>图标</span>
+            <input type="range" id="ico-range" min="12" max="22" step="1" value="${curIsz}" />
+            <span id="ico-val" style="width:32px;text-align:right;">${curIsz}px</span>
+          </div>
+          <div class="pop-acts" style="justify-content:space-between;align-items:center;">
+            <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--fg-2);cursor:pointer;">
+              <input type="checkbox" id="grain-chk" ${grainOn ? 'checked' : ''} />
+              <span>磨砂微颗粒</span>
+            </label>
+            <button class="pbtn" id="reset-skin">重置预设</button>
+          </div>
+        </div>
+      `;
+      pop.classList.add('open', 'clear');
+      pop.onclick = (e) => { if (e.target === pop) closePop(); };
+      pop.querySelector('#p-x').onclick = closePop;
+
+      pop.querySelectorAll('[data-pack]').forEach(b => b.onclick = async () => {
+        await persistPrefs({ iconPack: b.dataset.pack });
+        openSkinModal();
+        render();
+      });
+
+      pop.querySelectorAll('[data-sk]').forEach(b => b.onclick = async () => {
+        await persistPrefs({
+          skin: b.dataset.sk,
+          customColor1: '',
+          customColor2: '',
+          customOpacity: null,
+          customAngle: SKINS[b.dataset.sk].angle,
+          customAccent: '',
+        });
+        openSkinModal();
+        render();
+      });
+
+      const bindLive = (id, fn) => {
+        const el = pop.querySelector(id);
+        el.oninput = () => { fn(el.value); applySkin(); };
+        el.onchange = () => persistPrefs({
+          customColor1: state.prefs.customColor1,
+          customColor2: state.prefs.customColor2,
+          customOpacity: state.prefs.customOpacity,
+          customAngle: state.prefs.customAngle,
+          customAccent: state.prefs.customAccent,
+          fontSize: state.prefs.fontSize,
+          iconSize: state.prefs.iconSize,
+        });
+      };
+
+      bindLive('#c1-pick', (v) => { state.prefs.customColor1 = v; state.prefs.customAccent = v; });
+      bindLive('#c2-pick', (v) => { state.prefs.customColor2 = v; });
+      bindLive('#op-range', (v) => {
+        state.prefs.customOpacity = parseFloat(v);
+        pop.querySelector('#op-val').textContent = Math.round(state.prefs.customOpacity * 100) + '%';
+      });
+      bindLive('#ang-range', (v) => {
+        state.prefs.customAngle = parseInt(v, 10);
+        pop.querySelector('#ang-val').textContent = state.prefs.customAngle + '°';
+      });
+      bindLive('#fs-range', (v) => {
+        state.prefs.fontSize = parseFloat(v);
+        pop.querySelector('#fs-val').textContent = state.prefs.fontSize + 'px';
+      });
+      bindLive('#ico-range', (v) => {
+        state.prefs.iconSize = parseInt(v, 10);
+        pop.querySelector('#ico-val').textContent = state.prefs.iconSize + 'px';
+      });
+
+      pop.querySelector('#grain-chk').onchange = async (e) => {
+        await persistPrefs({ grain: e.target.checked });
+        render();
+      };
+
+      pop.querySelector('#reset-skin').onclick = async () => {
+        await persistPrefs({
+          skin: 'frost', customColor1: '', customColor2: '', customOpacity: null, customAngle: 145, customAccent: '', fontSize: 12, iconSize: 15, iconPack: 'fluent', grain: true,
+        });
+        openSkinModal();
+        render();
+      };
+    }
+
+    function openProjectModal(existing = null) {
+      const isAuto = Boolean(existing?.isAutoProject);
+      let selIcon = existing?.icon || (CAT_ICONS_BY_PACK[state.prefs.iconPack || 'solar']?.folder || 'so:folder-bold-duotone');
+      let selColor = existing?.color || PROJECT_COLORS[0];
+      const pop = document.getElementById('pop');
+      pop.innerHTML = `
+        <div class="pop">
+          <div class="pop-head">
+            <span>${existing ? '编辑项目文件夹与颜色' : '新建项目文件夹 (Project)'}</span>
+            <button class="tbtn" id="p-x">${svg('close','ico-sm')}</button>
+          </div>
+          <input class="pop-input" id="proj-name" placeholder="例如：核心研发 / 增长实验 / 个人工具" value="${esc(existing?.name || '')}" />
+          ${!isAuto ? `
+            <div class="pop-label">自动归类关键词（可选，逗号分隔）</div>
+            <input class="pop-input" id="proj-kw" placeholder="例如：抖音, 兴趣卡, SideDeck" value="${esc(existing?.keywords || '')}" />
+          ` : ''}
+          <div class="pop-label">项目图标（支持 5 套自由混搭）</div>
+          <div id="proj-ico-host"></div>
+          <div class="pop-label">文件夹与内部文字颜色</div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            ${PROJECT_COLORS.map(c => `<button type="button" data-col="${c}" style="width:19px;height:19px;border-radius:50%;border:2px solid ${c===selColor?'var(--fg)':'transparent'};background:${c};cursor:pointer;"></button>`).join('')}
+            <input type="color" id="proj-col-pick" value="${esc(selColor)}" title="自定义任意颜色" style="width:22px;height:22px;border:none;background:none;cursor:pointer;padding:0;" />
+          </div>
+          <div class="pop-acts" style="justify-content:space-between;">
+            ${existing && !isAuto ? `<button class="pbtn" id="proj-del" style="color:#ef4444;">删除项目</button>` : '<span></span>'}
+            <div style="display:flex;gap:6px;">
+              <button class="pbtn" id="p-c">取消</button>
+              <button class="pbtn pri" id="proj-save">保存</button>
+            </div>
+          </div>
+        </div>
+      `;
+      pop.classList.add('open', 'clear');
+      pop.onclick = (e) => { if (e.target === pop) closePop(); };
+      pop.querySelector('#p-x').onclick = closePop;
+      pop.querySelector('#p-c').onclick = closePop;
+      mountIconPicker(pop.querySelector('#proj-ico-host'), () => selIcon, (v) => { selIcon = v; });
+      const colPick = pop.querySelector('#proj-col-pick');
+      pop.querySelectorAll('[data-col]').forEach(b => b.onclick = () => {
+        selColor = b.dataset.col;
+        colPick.value = selColor;
+        pop.querySelectorAll('[data-col]').forEach(x => x.style.borderColor = x === b ? 'var(--fg)' : 'transparent');
+      });
+      colPick.oninput = () => {
+        selColor = colPick.value;
+        pop.querySelectorAll('[data-col]').forEach(x => x.style.borderColor = 'transparent');
+      };
+      pop.querySelector('#proj-del')?.addEventListener('click', async () => {
+        const next = getProjects().filter(p => p.id !== existing.id);
+        if (state.selectedProjectId === existing.id) state.selectedProjectId = null;
+        await persistPrefs({ projects: next });
+        closePop();
+        render();
+        toast('已删除项目文件夹');
+      });
+      pop.querySelector('#proj-save').onclick = async () => {
+        const name = pop.querySelector('#proj-name').value.trim();
+        if (!name) return;
+        if (isAuto) {
+          const autoProjMeta = { ...(state.prefs.autoProjMeta || {}), [existing.projectId]: { name, icon: selIcon, color: selColor } };
+          await persistPrefs({ autoProjMeta });
+        } else {
+          const keywords = (pop.querySelector('#proj-kw')?.value || '').trim();
+          const list = [...getProjects()];
+          if (existing) {
+            const idx = list.findIndex(p => p.id === existing.id);
+            if (idx !== -1) list[idx] = { ...existing, name, icon: selIcon, color: selColor, keywords };
+          } else {
+            list.push({ id: 'p_' + Date.now().toString(36), name, icon: selIcon, color: selColor, keywords });
+          }
+          await persistPrefs({ projects: list });
+        }
+        closePop();
+        render();
+        toast(existing ? '已更新文件夹外观' : `已创建项目 · ${name}`);
+      };
+    }
+
+    function openEditSession(s) {
+      const m = meta(s);
+      let selIcon = m.icon;
+      let selCat = m.category.id;
+      const cats = allCategories();
+      const pop = document.getElementById('pop');
+      pop.innerHTML = `
+        <div class="pop">
+          <div class="pop-head">
+            <span>自定义会话</span>
+            <button class="tbtn" id="p-x">${svg('close','ico-sm')}</button>
+          </div>
+          <input class="pop-input" id="e-title" value="${esc(m.title)}" />
+          <div class="pop-label">选择图标（280 款插画 & 矢量图标）</div>
+          <div id="edit-ico-host"></div>
+          <div class="pop-label">移动到文件夹（可选，决定会话归属哪个文件夹）</div>
+          <select class="pop-input" id="e-cat" style="margin-bottom:8px;cursor:pointer;">
+            ${cats.map(c => `<option value="${esc(c.id)}" ${c.id===selCat?'selected':''}>${esc(c.name)}</option>`).join('')}
+          </select>
+          <div class="pop-acts" style="justify-content:space-between;">
+            <div style="display:flex;gap:5px;">
+              <button class="pbtn" id="e-clear-ico" title="恢复为默认星标">用星标</button>
+              <button class="pbtn" id="e-arch" title="${isArchived(s) ? '恢复会话' : '归档会话'}">${isArchived(s) ? '恢复' : '归档'}</button>
+            </div>
+            <div style="display:flex;gap:5px;">
+              <button class="pbtn" id="e-pin">${m.pinned ? '取消置顶' : '置顶'}</button>
+              <button class="pbtn pri" id="e-save">保存</button>
+            </div>
+          </div>
+        </div>
+      `;
+      pop.classList.add('open');
+      pop.onclick = (e) => { if (e.target === pop) closePop(); };
+      pop.querySelector('#p-x').onclick = closePop;
+      mountIconPicker(pop.querySelector('#edit-ico-host'), () => selIcon, (v) => { selIcon = v; });
+      pop.querySelector('#e-cat').onchange = (e) => { selCat = e.target.value; };
+      pop.querySelector('#e-clear-ico')?.addEventListener('click', async () => {
+        const r = await native('saveStyle', { key: s.key, icon: '' });
+        if (r.styles) state.styles = r.styles;
+        closePop();
+        render();
+        toast('已恢复默认星标样式');
+      });
+      pop.querySelector('#e-arch')?.addEventListener('click', async () => {
+        const nextArch = !isArchived(s);
+        await native('archiveSession', { id: s.id, source: s.source, archived: nextArch });
+        closePop();
+        toast(nextArch ? '已归档会话' : '已恢复会话');
+        await load();
+      });
+      pop.querySelector('#e-pin').onclick = async () => {
+        const next = !m.pinned;
+        if (s.source === 'agy') {
+          s.pinned = next;
+          await native('updateAntigravity', { conversationId: s.id, annotations: { pinned: next } });
+        }
+        const r = await native('saveStyle', { key: s.key, localPinned: next });
+        if (r.styles) state.styles = r.styles;
+        closePop();
+        render();
+      };
+      pop.querySelector('#e-save').onclick = async () => {
+        const title = pop.querySelector('#e-title').value.trim() || m.title;
+        const r = await native('saveStyle', { key: s.key, icon: selIcon, customTitle: title, category: selCat });
+        if (r.styles) state.styles = r.styles;
+        if (s.source === 'agy' && title !== s.title) {
+          s.title = title;
+          await native('updateAntigravity', { conversationId: s.id, annotations: { title } });
+        }
+        closePop();
+        render();
+      };
+    }
+
+    function closeCtxMenu() {
+      const m = document.getElementById('ctx-menu');
+      if (m) m.classList.remove('open');
+    }
+    document.addEventListener('click', closeCtxMenu);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeCtxMenu(); closePop(); } });
+
+    function openFolderContextMenu(e, cat, projects) {
+      e.preventDefault();
+      e.stopPropagation();
+      const menu = document.getElementById('ctx-menu');
+      if (!menu || !cat) return;
+      const isFolded = Boolean(state.prefs.folded?.[cat.id]);
+      const isProject = Boolean(cat.isProject);
+      const isManual = isProject && !cat.isAutoProject;
+      const isFiltered = isProject && state.selectedProjectId === cat.projectId;
+      const existingProj = cat.isAutoProject ? cat : projects.find(x => x.id === cat.projectId);
+
+      const showLabels = Boolean(state.prefs.showTileLabels);
+      const canRemove = isManual || (cat.id !== 'general');
+      const items = [
+        { id: 'new-in', icon: 'plus', label: '在此文件夹新建会话' },
+        ...(isProject ? [{ id: 'edit', icon: 'edit', label: '重命名 / 换图标与颜色' }] : []),
+        { id: 'fold', icon: isFolded ? 'chevRight' : 'chevDown', label: isFolded ? '展开此文件夹' : '折叠此文件夹' },
+        ...(isProject ? [{ id: 'filter', icon: isFiltered ? 'close' : 'search', label: isFiltered ? '显示全部项目' : '仅看此文件夹' }] : []),
+        { id: 'toggle-lbl', icon: 'eye', label: showLabels ? '隐藏图标名称' : '显示图标名称' },
+        ...(canRemove ? [{ sep: true }, { id: 'del', icon: 'trash', label: isManual ? '删除此文件夹' : '移除此自动分类', danger: true }] : []),
+      ];
+
+      menu.innerHTML = items.map(it => it.sep
+        ? '<div class="ctx-sep"></div>'
+        : `<button class="ctx-item ${it.danger ? 'danger' : ''}" data-act="${it.id}">${svg(it.icon, 'ico')}<span>${it.label}</span></button>`
+      ).join('');
+      menu.classList.add('open');
+
+      const mw = menu.offsetWidth || 176;
+      const mh = menu.offsetHeight || 140;
+      const x = Math.min(Math.max(8, e.clientX), window.innerWidth - mw - 8);
+      const y = Math.min(Math.max(8, e.clientY), window.innerHeight - mh - 8);
+      menu.style.left = x + 'px';
+      menu.style.top = y + 'px';
+
+      menu.querySelectorAll('[data-act]').forEach(btn => btn.onclick = async (ev) => {
+        ev.stopPropagation();
+        closeCtxMenu();
+        const act = btn.dataset.act;
+        if (act === 'new-in') {
+          openCreateModal(cat.id);
+        } else if (act === 'edit' && existingProj) {
+          openProjectModal(existingProj);
+        } else if (act === 'fold') {
+          const folded = { ...(state.prefs.folded || {}) };
+          folded[cat.id] = !folded[cat.id];
+          await persistPrefs({ folded });
+          render();
+        } else if (act === 'filter' && isProject) {
+          state.selectedProjectId = isFiltered ? null : cat.projectId;
+          render();
+          toast(state.selectedProjectId ? `仅看 · ${cat.name}` : '已显示全部会话');
+        } else if (act === 'toggle-lbl') {
+          await persistPrefs({ showTileLabels: !showLabels });
+          render();
+          toast(!showLabels ? '已显示图标下方名称' : '已切换为纯图标');
+        } else if (act === 'del') {
+          if (isManual) {
+            const next = getProjects().filter(p => p.id !== cat.projectId);
+            if (state.selectedProjectId === cat.projectId) state.selectedProjectId = null;
+            await persistPrefs({ projects: next });
+            render();
+            toast(`已删除文件夹 · ${cat.name}`);
+          } else if (cat.id !== 'general') {
+            const hidden = new Set(state.prefs.hiddenCategories || []);
+            hidden.add(cat.id);
+            if (isProject && state.selectedProjectId === cat.projectId) state.selectedProjectId = null;
+            await persistPrefs({ hiddenCategories: [...hidden] });
+            render();
+            toast(`已移除分类 · ${cat.name}（会话已保留）`);
+          }
+        }
+      });
+    }
+
+    function openSessionContextMenu(e, s) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!s) return;
+      const menu = document.getElementById('ctx-menu');
+      if (!menu) return;
+      const m = meta(s);
+      const st = state.styles[s.key] || {};
+      const curTag = st.statusTag || '';
+      const arch = isArchived(s);
+      const showLabels = Boolean(state.prefs.showTileLabels);
+      const items = [
+        { id: 'edit', icon: 'edit', label: '编辑名称与图标' },
+        { id: 'pin', icon: m.pinned ? 'pinOff' : 'pin', label: m.pinned ? '取消置顶' : '置顶到图标阵' },
+        { id: 'star', icon: 'star', label: m.starred ? '取消星标' : '点亮星标' },
+        { id: 'toggle-lbl', icon: 'eye', label: showLabels ? '隐藏图标名称' : '显示图标名称' },
+        ...(s.source === 'claude' || s.source === 'codex' || s.source === 'agy' ? [{ id: 'resume-term', icon: 'terminal', label: '在终端恢复会话' }] : []),
+        ...(s.cwd ? [{ id: 'open-cwd', icon: 'folder', label: '在访达打开目录' }] : []),
+        { id: 'copy-id', icon: 'clipboard', label: '复制会话 ID' },
+        { sep: true },
+        { id: 'arch', icon: 'box', label: arch ? '恢复此会话' : '归档此会话', danger: !arch },
+      ];
+      const tagBar = `
+        <div class="ctx-tags">
+          ${Object.entries(STATUS_TAGS).map(([k, t]) => `
+            <button class="ctx-tag-btn ${curTag===k?'on':''}" data-stag="${k}" style="color:${t.color}" title="${curTag===k?'点击清除标签':'设为 '+t.label}">
+              <span class="stag-dot" style="background:${t.color}"></span>${t.label}
+            </button>
+          `).join('')}
+        </div>
+        <div class="ctx-sep"></div>
+      `;
+      menu.innerHTML = tagBar + items.map(it => it.sep
+        ? '<div class="ctx-sep"></div>'
+        : `<button class="ctx-item ${it.danger ? 'danger' : ''}" data-act="${it.id}">${svg(it.icon, 'ico')}<span>${it.label}</span></button>`
+      ).join('');
+      menu.classList.add('open');
+
+      const mw = menu.offsetWidth || 184;
+      const mh = menu.offsetHeight || 220;
+      const x = Math.min(Math.max(8, e.clientX), window.innerWidth - mw - 8);
+      const y = Math.min(Math.max(8, e.clientY), window.innerHeight - mh - 8);
+      menu.style.left = x + 'px';
+      menu.style.top = y + 'px';
+
+      menu.querySelectorAll('[data-stag]').forEach(btn => btn.onclick = async (ev) => {
+        ev.stopPropagation();
+        closeCtxMenu();
+        const nextTag = curTag === btn.dataset.stag ? '' : btn.dataset.stag;
+        const r = await native('saveStyle', { key: s.key, statusTag: nextTag });
+        if (r.styles) state.styles = r.styles;
+        render();
+        toast(nextTag ? `已标记 · ${STATUS_TAGS[nextTag].label}` : '已清除进度标签');
+      });
+
+      menu.querySelectorAll('[data-act]').forEach(btn => btn.onclick = async (ev) => {
+        ev.stopPropagation();
+        closeCtxMenu();
+        const act = btn.dataset.act;
+        if (act === 'edit') {
+          openEditSession(s);
+        } else if (act === 'pin') {
+          const next = !m.pinned;
+          if (s.source === 'agy') {
+            s.pinned = next;
+            await native('updateAntigravity', { conversationId: s.id, annotations: { pinned: next } });
+          }
+          const r = await native('saveStyle', { key: s.key, localPinned: next });
+          if (r.styles) state.styles = r.styles;
+          render();
+          toast(next ? '已置顶到图标阵' : '已取消置顶');
+        } else if (act === 'star') {
+          await toggleStar(s);
+        } else if (act === 'toggle-lbl') {
+          await persistPrefs({ showTileLabels: !showLabels });
+          render();
+          toast(!showLabels ? '已显示图标下方名称' : '已切换为纯图标');
+        } else if (act === 'resume-term') {
+          await native('resumeInTerminal', { source: s.source, id: s.id, cwd: s.cwd || '' });
+          toast('已在终端恢复会话');
+        } else if (act === 'open-cwd' && s.cwd) {
+          await native('openFolder', { path: s.cwd });
+        } else if (act === 'copy-id') {
+          await native('copyText', { text: s.id });
+          toast('已复制会话 ID');
+        } else if (act === 'arch') {
+          await native('archiveSession', { id: s.id, source: s.source, archived: !arch });
+          toast(!arch ? '已归档会话' : '已恢复会话');
+          await load();
+        }
+      });
+    }
+
+    function openCmdPalette() {
+      const pop = document.getElementById('pop');
+      let query = '';
+      let selIdx = 0;
+
+      const buildEntries = () => {
+        const q = query.trim().toLowerCase();
+        const out = [];
+        for (const s of state.sessions) {
+          if (isArchived(s)) continue;
+          const m = meta(s);
+          const src = s.source === 'agy' ? 'AGY' : (s.source === 'codex' ? 'Codex' : (s.source === 'claude' ? 'Claude' : s.source));
+          if (!q || `${m.title} ${src} ${s.summary || ''}`.toLowerCase().includes(q)) {
+            out.push({ kind: src, label: m.title, icon: m.icon, run: () => jump(s) });
+          }
+        }
+        for (const p of getProjects()) {
+          if (!q || p.name.toLowerCase().includes(q)) {
+            out.push({ kind: '文件夹', label: p.name, icon: p.icon || 'folder', run: () => { state.selectedProjectId = p.id; render(); } });
+          }
+        }
+        const actions = [
+          { kind: '命令', label: '新建会话', icon: 'plus', run: () => handleSpaceCreate() },
+          { kind: '命令', label: '新建项目文件夹', icon: 'folderPlus', run: () => openProjectModal(null) },
+          { kind: '命令', label: state.prefs.showTileLabels ? '隐藏图标下方名称' : '显示图标下方名称', icon: 'eye', run: async () => { await persistPrefs({ showTileLabels: !state.prefs.showTileLabels }); render(); } },
+          { kind: '命令', label: state.prefs.quotaEnabled ? '关闭 Agent 额度显示' : '开启 Agent 额度显示', icon: 'activity', run: async () => { await persistPrefs({ quotaEnabled: !state.prefs.quotaEnabled }); if (state.prefs.quotaEnabled) loadQuotas(); render(); } },
+          { kind: '命令', label: '打开偏好设置', icon: 'settings', run: () => native('openSettings', { tab: 'window' }) },
+          { kind: '命令', label: '外观、皮肤与壁纸', icon: 'palette', run: () => native('openSettings', { tab: 'appearance' }) },
+        ];
+        for (const a of actions) {
+          if (!q || a.label.toLowerCase().includes(q)) out.push(a);
+        }
+        for (const [k, sk] of Object.entries(SKINS)) {
+          if (q && (`皮肤 ${sk.name} ${k}`.toLowerCase().includes(q))) {
+            out.push({ kind: '皮肤', label: `切换皮肤 · ${sk.name}`, icon: 'palette', run: async () => { await persistPrefs({ skin: k, customColor1: '', customColor2: '', customOpacity: null, customAngle: sk.angle, customAccent: '' }); applySkin(); render(); } });
+          }
+        }
+        return out.slice(0, 14);
+      };
+
+      const paint = () => {
+        const list = buildEntries();
+        if (selIdx >= list.length) selIdx = 0;
+        pop.innerHTML = `
+          <div class="pop">
+            <input class="pop-input" id="cmd-in" placeholder="搜索会话、文件夹、皮肤或命令… (Esc 关闭)" value="${esc(query)}" />
+            <div class="cmd-list">
+              ${list.length ? list.map((it, i) => `
+                <button class="cmd-item ${i===selIdx?'sel':''}" data-ci="${i}">
+                  ${svg(it.icon, 'ico ico-xs')}
+                  <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(it.label)}</span>
+                  <span class="cmd-kind">${esc(it.kind)}</span>
+                </button>
+              `).join('') : `<div style="font-size:11px;color:var(--fg-3);padding:10px 6px;text-align:center;">没有匹配项</div>`}
+            </div>
+          </div>
+        `;
+        const inp = pop.querySelector('#cmd-in');
+        inp.focus();
+        inp.setSelectionRange(query.length, query.length);
+        inp.oninput = (e) => { query = e.target.value; selIdx = 0; paint(); };
+        inp.onkeydown = (e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); selIdx = (selIdx + 1) % Math.max(1, list.length); paint(); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); selIdx = (selIdx - 1 + Math.max(1, list.length)) % Math.max(1, list.length); paint(); }
+          else if (e.key === 'Enter' && list[selIdx]) { e.preventDefault(); closePop(); list[selIdx].run(); }
+          else if (e.key === 'Escape') { e.preventDefault(); closePop(); }
+        };
+        pop.querySelectorAll('[data-ci]').forEach(b => b.onclick = () => {
+          const item = list[parseInt(b.dataset.ci, 10)];
+          closePop();
+          if (item) item.run();
+        });
+      };
+
+      pop.classList.add('open');
+      pop.onclick = (e) => { if (e.target === pop) closePop(); };
+      paint();
+    }
+
+    async function handleSpaceCreate() {
+      const sp = state.prefs.space;
+      if (sp === 'codex') {
+        await native('openApp', { appName: 'Codex' });
+        toast('已切换到 Codex');
+      } else if (sp === 'claude') {
+        await native('openApp', { appName: 'Claude' });
+        toast('已切换到 Claude');
+      } else {
+        openCreateModal();
+      }
+    }
+
+    function openCreateModal(defaultCatId = null, defaultPrompt = '') {
+      let selIcon = 'so:stars-minimalistic-bold-duotone';
+      const pop = document.getElementById('pop');
+      const initPrompt = typeof defaultPrompt === 'string' ? defaultPrompt : '';
+      const initTitle = initPrompt ? initPrompt.replace(/\s+/g, ' ').slice(0, 22) : '';
+      pop.innerHTML = `
+        <div class="pop">
+          <div class="pop-head">
+            <span>新建会话</span>
+            <button class="tbtn" id="p-x">${svg('close','ico-sm')}</button>
+          </div>
+          <input class="pop-input" id="c-title" placeholder="会话标题" value="${esc(initTitle)}" style="margin-bottom:6px;" />
+          <input class="pop-input" id="c-prompt" placeholder="初始指令（可选）" value="${esc(initPrompt)}" />
+          <div class="pop-label">选择图标（280 款插画 & 矢量图标）</div>
+          <div id="create-ico-host"></div>
+          <div class="pop-acts">
+            <button class="pbtn" id="p-c">取消</button>
+            <button class="pbtn pri" id="c-go">创建并打开</button>
+          </div>
+        </div>
+      `;
+      pop.classList.add('open');
+      pop.onclick = (e) => { if (e.target === pop) closePop(); };
+      pop.querySelector('#p-x').onclick = closePop;
+      pop.querySelector('#p-c').onclick = closePop;
+      mountIconPicker(pop.querySelector('#create-ico-host'), () => selIcon, (v) => { selIcon = v; });
+      pop.querySelector('#c-go').onclick = async () => {
+        const title = pop.querySelector('#c-title').value.trim();
+        const prompt = pop.querySelector('#c-prompt').value.trim();
+        const r = await native('createAntigravity', { title, prompt, icon: selIcon, pinned: true });
+        if (typeof defaultCatId === 'string' && defaultCatId && r?.conversation?.id) {
+          await native('saveStyle', { key: 'agy:' + r.conversation.id, category: defaultCatId });
+        }
+        closePop();
+        await load();
+      };
+    }
+
+    function isArchived(s) {
+      const st = state.styles[s.key] || {};
+      return Boolean(s.archived || st.localArchived);
+    }
+
+    function getFiltered() {
+      const q = state.search.trim().toLowerCase();
+      const flt = state.prefs.filterBy || 'all';
+      const now = Date.now();
+      const filtered = state.sessions.filter(s => {
+        const arch = isArchived(s);
+        if (flt === 'archived') { if (!arch) return false; }
+        else { if (arch) return false; }
+
+        if (state.prefs.space === 'agy' && s.source !== 'agy') return false;
+        if (state.prefs.space === 'codex' && s.source !== 'codex') return false;
+        if (state.prefs.space === 'claude' && s.source !== 'claude') return false;
+        if (state.prefs.space === 'more' && ['agy','codex','claude'].includes(s.source)) return false;
+        if (state.selectedProjectId) {
+          if (meta(s).category.id !== 'proj:' + state.selectedProjectId) return false;
+        }
+        if (flt === 'running' && !s.running) return false;
+        if (flt === 'starred' && !meta(s).starred) return false;
+        if (flt === 'pinned' && !meta(s).pinned) return false;
+        if (flt === 'tagged' && !(state.styles[s.key]?.statusTag)) return false;
+        if (flt === 'today') {
+          const ts = Date.parse(s.updatedAt || '');
+          if (Number.isNaN(ts) || (now - ts) > 86400 * 1000) return false;
+        }
+        if (flt === 'week') {
+          const ts = Date.parse(s.updatedAt || '');
+          if (Number.isNaN(ts) || (now - ts) > 7 * 86400 * 1000) return false;
+        }
+        if (q) {
+          const m = meta(s);
+          if (!`${m.title} ${s.summary || ''}`.toLowerCase().includes(q)) return false;
+        }
+        return true;
+      });
+
+      const sortBy = state.prefs.sortBy || 'recent';
+      return filtered.slice().sort((a, b) => {
+        if (sortBy === 'runningFirst') {
+          if (a.running !== b.running) return a.running ? -1 : 1;
+          return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+        }
+        if (sortBy === 'title') {
+          return meta(a).title.localeCompare(meta(b).title, 'zh-CN');
+        }
+        if (sortBy === 'oldest') {
+          return (a.updatedAt || '').localeCompare(b.updatedAt || '');
+        }
+        return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+      });
+    }
+
+    function renderRow(s) {
+      const m = meta(s);
+      const rightIndicator = s.running
+        ? `<span class="run-anim" title="运行中"><i></i><i></i><i></i></span>`
+        : `<span class="row-time">${esc(relTime(s.updatedAt))}</span>`;
+      const showStarOnly = (state.prefs.iconPack === 'none') && !m.hasCustomIcon;
+      const leading = showStarOnly
+        ? `<span class="ico-wrap ${s.running ? 'is-running' : ''}"><button class="star-btn ${m.starred ? 'on' : ''}" data-star="${esc(s.key)}" title="${m.starred ? '取消星标' : '点亮星标'}"><svg viewBox="0 0 24 24">${ICONS.star}</svg></button></span>`
+        : `<span class="ico-wrap ${s.running ? 'is-running' : ''}">${svg(m.icon, 'ico ico-sm', !s.running)}</span>`;
+      const unread = state.unreadKeys.has(s.key) && !s.running;
+      const stagKey = state.styles[s.key]?.statusTag || '';
+      const stag = stagKey ? STATUS_TAGS[stagKey] : null;
+      return `
+        <div class="row ${state.activeKey === s.key ? 'active' : ''} ${s.running ? 'is-running' : ''}" draggable="true" data-k="${esc(s.key)}">
+          ${leading}
+          <span class="row-title">${esc(m.title)}</span>
+          ${stag ? `<span class="row-stag" style="color:${stag.color};background:${stag.bg}">${stag.label}</span>` : ''}
+          ${unread ? '<span class="unread-dot" title="任务刚完成"></span>' : ''}
+          ${rightIndicator}
+        </div>
+      `;
+    }
+
+    function renderGrouped(items) {
+      const running = items.filter(s => s.running);
+      const idle = items.filter(s => !s.running);
+      const cats = allCategories();
+      const buckets = new Map();
+      for (const c of cats) buckets.set(c.id, []);
+      for (const s of idle) {
+        const cat = meta(s).category;
+        if (!buckets.has(cat.id)) buckets.set(cat.id, []);
+        buckets.get(cat.id).push(s);
+      }
+
+      let html = '';
+      if (running.length) {
+        const folded = Boolean(state.prefs.folded?.['__running__']);
+        html += `
+          <div class="group ${folded ? 'folded' : ''}" data-g="__running__">
+            <div class="group-head active-group">
+              ${svg('chevDown', 'ico ico-xs group-chev')}
+              ${svg('activity', 'ico ico-xs')}
+              <span>运行中</span>
+              <span class="group-count">${running.length}</span>
+            </div>
+            <div class="group-body"><div class="group-items">${running.map(renderRow).join('')}</div></div>
+          </div>
+        `;
+      }
+
+      for (const c of cats) {
+        const arr = buckets.get(c.id) || [];
+        // Always show user-created Project folders even when empty so you can drag sessions into them!
+        const isManualProject = c.isProject && !c.isAutoProject;
+        if (!arr.length && !isManualProject) continue;
+        const folded = Boolean(state.prefs.folded?.[c.id]);
+        const hasCol = Boolean(c.isProject && c.color);
+        html += `
+          <div class="group ${folded ? 'folded' : ''} ${hasCol ? 'has-color' : ''}" ${hasCol ? `style="--folder-color:${esc(c.color)}"` : ''} data-g="${esc(c.id)}" data-drop-cat="${esc(c.id)}" ${c.isProject ? `data-edit-cat="${esc(c.id)}"` : ''}>
+            <div class="group-head" draggable="true" data-drag-folder="${esc(c.id)}" title="${c.isProject ? '拖动排序 · 右键菜单 · 可拖入会话' : '拖动排序 · 可拖入会话到此分类'}">
+              ${svg('chevDown', 'ico ico-xs group-chev')}
+              ${svg((CAT_ICONS_BY_PACK[state.prefs.iconPack || 'solar']?.[c.id]) || c.icon, 'ico ico-xs', true, c.color || '')}
+              <span>${esc(c.name)}</span>
+              <span class="group-count">${arr.length}</span>
+            </div>
+            <div class="group-body"><div class="group-items">
+              ${arr.length ? arr.map(renderRow).join('') : `<div class="group-empty">拖拽会话放到这里</div>`}
+            </div></div>
+          </div>
+        `;
+      }
+      return html;
+    }
+
+    function render() {
+      const root = document.getElementById('root');
+      const byKey = new Map(state.sessions.map(s => [s.key, s]));
+      const list = getFiltered();
+
+      // Top SideDeck Icon Grid: always visible! Shows user Projects + Pinned (or top recent) quick tiles,
+      // AND NEVER removes sessions from the full categorized list below!
+      const allSpaceItems = state.sessions.filter(s => {
+        if (state.prefs.space === 'agy' && s.source !== 'agy') return false;
+        if (state.prefs.space === 'codex' && s.source !== 'codex') return false;
+        if (state.prefs.space === 'claude' && s.source !== 'claude') return false;
+        return true;
+      });
+      const projects = getProjects();
+      const pinOrder = Array.isArray(state.prefs.pinnedOrder) ? state.prefs.pinnedOrder : [];
+      const pinIdx = new Map(pinOrder.map((k, i) => [k, i]));
+      const explicitPinned = allSpaceItems.filter(s => meta(s).pinned).slice().sort((a, b) => {
+        const ia = pinIdx.has(a.key) ? pinIdx.get(a.key) : 9999;
+        const ib = pinIdx.has(b.key) ? pinIdx.get(b.key) : 9999;
+        return ia - ib;
+      });
+      const quickSessions = explicitPinned.length ? explicitPinned.slice(0, 8) : allSpaceItems.slice(0, Math.max(0, 3 - projects.length));
+      const rest = list; // Keep ALL sessions visible below (including latest & running!)
+
+      if (state.collapsed) {
+        const railItems = (quickSessions.length ? quickSessions : list.slice(0, 8));
+        root.innerHTML = `
+          <div class="rail">
+            <button class="r-btn" id="exp" title="展开侧边栏">${svg('chevRight','ico-sm')}</button>
+            <div class="r-list">
+              ${railItems.map(s => {
+                const m = meta(s);
+                const unread = state.unreadKeys.has(s.key) && !s.running;
+                return `<button class="r-btn" data-k="${esc(s.key)}" title="${esc(m.title)}">${unread ? '<span class="r-unread"></span>' : ''}<span class="ico-wrap ${s.running ? 'is-running' : ''}">${svg(m.icon, 'ico', !s.running)}</span></button>`;
+              }).join('')}
+            </div>
+            <button class="r-btn" id="r-add" title="新建会话">${svg('plus','ico-sm')}</button>
+          </div>
+        `;
+        root.querySelector('#exp').onclick = async () => { const r = await native('toggleCollapse'); state.collapsed = r.collapsed; render(); };
+        root.querySelector('#r-add').onclick = async () => { const r = await native('toggleCollapse'); state.collapsed = r.collapsed; render(); openCreateModal(); };
+        root.querySelector('#add-proj')?.addEventListener('click', () => openProjectModal(null));
+      root.querySelectorAll('[data-proj]').forEach(el => {
+        const proj = projects.find(p => p.id === el.dataset.proj);
+        el.onclick = () => {
+          state.selectedProjectId = state.selectedProjectId === proj.id ? null : proj.id;
+          render();
+          toast(state.selectedProjectId ? `项目筛选 · ${proj.name}` : '已显示全部会话');
+        };
+        el.oncontextmenu = (e) => { e.preventDefault(); openProjectModal(proj); };
+      });
+
+      root.querySelectorAll('[data-star]').forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          toggleStar(byKey.get(btn.dataset.star));
+        };
+      });
+
+      root.querySelectorAll('[data-k]').forEach(el => {
+          el.onclick = () => jump(byKey.get(el.dataset.k));
+          el.oncontextmenu = (e) => { e.preventDefault(); openEditSession(byKey.get(el.dataset.k)); };
+        });
+        return;
+      }
+
+      const mode = state.prefs.viewMode || 'grouped';
+      const nextModeIcon = mode === 'grouped' ? 'grid' : (mode === 'grid' ? 'list' : 'folder');
+      const modeTitle = mode === 'grouped' ? '当前：自动分类（点击切图标阵）' : (mode === 'grid' ? '当前：图标阵（点击切时间线）' : '当前：时间线（点击切自动分类）');
+
+      const hasActiveFilter = (state.prefs.filterBy && state.prefs.filterBy !== 'all') || (state.prefs.sortBy && state.prefs.sortBy !== 'recent') || (mode !== 'grouped');
+
+      const curSkinKey = (state.prefs.perSpaceSkin && state.prefs.spaceSkins?.[state.prefs.space]?.skin) || state.prefs.skin || 'frost';
+      const isLiveSkin = Boolean(SKINS[curSkinKey]?.live && !state.prefs.customColor1);
+      const wpActive = Boolean(state.prefs.wallpaperEnabled && state.wallpaperDataUrl);
+      const wpOp = typeof state.prefs.wallpaperOpacity === 'number' ? state.prefs.wallpaperOpacity : 0.72;
+      const wpBlur = typeof state.prefs.wallpaperBlur === 'number' ? state.prefs.wallpaperBlur : 0;
+      const wpFit = state.prefs.wallpaperFit === 'contain' ? 'contain' : 'cover';
+
+      const quotaHtml = renderQuotaWidget();
+      const quotaPos = state.prefs.quotaPosition === 'top' ? 'top' : 'bottom';
+
+      root.innerHTML = `
+        <div class="shell ${state.prefs.grain !== false ? 'with-grain' : ''} ${isLiveSkin ? 'live-skin' : ''}">
+          ${wpActive ? `<div class="shell-wp" style="background-image:url('${state.wallpaperDataUrl}');background-size:${wpFit};opacity:${wpOp};filter:blur(${wpBlur}px);"></div>` : ''}
+          <div class="topbar" id="drag" title="按住拖动窗口，靠近目标窗口左/右边缘松手自动吸附">
+            <div class="traffic">
+              <button class="tl close" id="quit" title="退出"></button>
+              <button class="tl min" id="col" title="收起为图标条 (⌥⌘S)"></button>
+            </div>
+            <button class="tbtn ${state.pinned ? 'on' : ''}" id="pin-btn" title="${state.pinned ? '已吸附：' + EDGE_LABELS[state.snapEdge] + '（左键开关 / 右键选方位）' : '点击吸附窗口（右键选方位）'}">
+              ${svg(state.pinned ? 'pin' : 'pinOff', 'ico ico-sm')}
+            </button>
+            <button class="tbtn ${hasActiveFilter ? 'on' : ''}" id="filter-btn" title="视图、排序与筛选">
+              ${svg('sliders', 'ico ico-sm')}
+            </button>
+            <button class="tbtn" id="settings-btn" title="偏好设置">
+              ${svg('settings', 'ico ico-sm')}
+            </button>
+          </div>
+
+          <div class="search-row">
+            <div class="search-wrap">
+              <span class="search-ico">${svg('search','ico ico-xs')}</span>
+              <input class="search" id="search" placeholder="搜索会话… (⌥⌘K)" value="${esc(state.search)}" />
+            </div>
+            <button class="new-btn" id="new-folder-btn" title="新建项目文件夹">${svg('folderPlus','ico ico-sm')}</button>
+          </div>
+
+          ${(state.prefs.filterBy && state.prefs.filterBy !== 'all') || (state.prefs.sortBy && state.prefs.sortBy !== 'recent') || state.selectedProjectId ? `
+            <div class="filter-chip-bar">
+              ${state.selectedProjectId ? `<button class="fchip" id="clr-proj">📁 ${esc(projects.find(p => p.id === state.selectedProjectId)?.name || '项目')} ✕</button>` : ''}
+              ${state.prefs.filterBy && state.prefs.filterBy !== 'all' ? `<button class="fchip" id="clr-flt">${esc(FILTER_OPTIONS.find(o => o.id === state.prefs.filterBy)?.name || '')} ✕</button>` : ''}
+              ${state.prefs.sortBy && state.prefs.sortBy !== 'recent' ? `<button class="fchip" id="clr-sort">↕ ${esc(SORT_OPTIONS.find(o => o.id === state.prefs.sortBy)?.name || '')} ✕</button>` : ''}
+            </div>
+          ` : ''}
+
+          ${(state.prefs.space === 'agy' || state.prefs.space === 'all') && state.bridgeStatus && state.bridgeStatus.agyInstalled && !state.bridgeStatus.ready && !state.dismissedBridgeBanner ? `
+            <div class="bridge-banner" id="bridge-banner" title="点击查看 10 秒修复引导">
+              <span class="bridge-dot"></span>
+              <span>Antigravity 跳转未就绪 · 点击引导修复</span>
+              <button class="bridge-close" id="bridge-dismiss" title="暂时隐藏">✕</button>
+            </div>
+          ` : ''}
+
+          ${!state.prefs.seenOnboarding ? `
+            <div class="onboard-card" id="onboard-card">
+              <div class="onboard-head">
+                <span class="onboard-badge">${svg('sparkles', 'ico')}</span>
+                <span>快速上手</span>
+                <button class="bridge-close" id="onboard-x" title="关闭">✕</button>
+              </div>
+              <div class="onboard-list">
+                <div class="onboard-item">${svg('pin', 'ico')}<span><strong>拖顶栏</strong> · 靠边自动吸附</span></div>
+                <div class="onboard-item">${svg('grid', 'ico')}<span><strong>拖到顶部</strong> · 固定为图标</span></div>
+                <div class="onboard-item">${svg('edit', 'ico')}<span><strong>右键项</strong> · 换图标 / 贴标签</span></div>
+              </div>
+              <button class="onboard-btn" id="onboard-ok">开始使用</button>
+            </div>
+          ` : ''}
+
+          ${quotaHtml && quotaPos === 'top' ? quotaHtml : ''}
+
+          <div class="favs">
+            ${projects.map(p => {
+              const cnt = allSpaceItems.filter(s => meta(s).category.id === 'proj:' + p.id).length;
+              const isSel = state.selectedProjectId === p.id;
+              return `<button class="fav ${isSel ? 'active' : ''} ${state.prefs.showTileLabels ? 'with-lbl' : ''}" draggable="true" data-proj="${esc(p.id)}" title="项目：${esc(p.name)}（左键筛选 / 拖拽排序 / 右键菜单）">
+                <span class="proj-dot" style="background:${esc(p.color || '#6366f1')}"></span>
+                ${cnt ? `<span class="fav-badge">${cnt}</span>` : ''}
+                ${svg(p.icon || 'folder', 'ico', true, p.color || '')}
+                ${state.prefs.showTileLabels ? `<span class="fav-lbl">${esc(p.name)}</span>` : ''}
+              </button>`;
+            }).join('')}
+            ${quickSessions.map(s => {
+              const m = meta(s);
+              const unread = state.unreadKeys.has(s.key) && !s.running;
+              return `<button class="fav ${state.activeKey === s.key ? 'active' : ''} ${state.prefs.showTileLabels ? 'with-lbl' : ''}" draggable="true" data-pintile="${esc(s.key)}" data-k="${esc(s.key)}" title="${esc(m.title)} · ${esc(relTime(s.updatedAt))}（拖动排序 / 拖回下方取消置顶 / 右键菜单）">
+                ${s.running ? '<span class="fav-aura"></span>' : (unread ? '<span class="fav-aura unread"></span>' : '')}
+                <span class="ico-wrap ${s.running ? 'is-running' : ''}">${svg(m.icon, 'ico', !s.running)}</span>
+                ${state.prefs.showTileLabels ? `<span class="fav-lbl">${esc(m.title)}</span>` : ''}
+              </button>`;
+            }).join('')}
+            <button class="fav add-tile ${state.prefs.showTileLabels ? 'with-lbl' : ''}" id="add-proj" title="新建项目文件夹 (Project)">
+              ${svg('plus', 'ico ico-sm')}
+              ${state.prefs.showTileLabels ? `<span class="fav-lbl">新建</span>` : ''}
+            </button>
+          </div>
+
+          <div class="scroll">
+            ${rest.length ? '' : `<div class="group-empty">还没有可读的会话。打开 Antigravity、Codex 或 Claude 后，列表会自动出现。</div>`}
+            ${mode === 'grid' ? `
+              <div class="icon-grid">
+                ${rest.map(s => {
+                  const m = meta(s);
+                  return `<div class="ig-cell ${state.activeKey === s.key ? 'active' : ''}" data-k="${esc(s.key)}" title="${esc(m.title)} · ${esc(s.running ? '运行中' : relTime(s.updatedAt))}">
+                    <span class="ico-wrap ${s.running ? 'is-running' : ''}">${svg(m.icon, 'ico', !s.running)}</span>
+                  </div>`;
+                }).join('')}
+              </div>
+            ` : (mode === 'flat' ? `<div class="group-items">${rest.map(renderRow).join('')}</div>` : renderGrouped(rest))}
+            <button class="new-tab-row" id="inline-new-btn">
+              ${svg('plus', 'ico ico-xs')}
+              <span>新建会话</span>
+            </button>
+          </div>
+
+          ${quotaHtml && quotaPos === 'bottom' ? quotaHtml : ''}
+
+          <div class="bot-bar">
+            <button class="bot-btn" id="skin-btn" title="外观、皮肤与壁纸">${svg('palette', 'ico ico-sm')}</button>
+            <div class="spaces">
+              <div class="sp-pill" style="transform:translateX(${Math.max(0, ['agy','codex','claude','all'].indexOf(state.prefs.space || 'agy')) * 100}%)"></div>
+              <button class="sp ${state.prefs.space === 'agy' ? 'on' : ''}" data-sp="agy">AGY</button>
+              <button class="sp ${state.prefs.space === 'codex' ? 'on' : ''}" data-sp="codex">Codex</button>
+              <button class="sp ${state.prefs.space === 'claude' ? 'on' : ''}" data-sp="claude">Claude</button>
+              <button class="sp ${state.prefs.space === 'all' ? 'on' : ''}" data-sp="all">全部</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Drag with smart 4-edge snap on release
+      root.querySelector('#drag').onmousedown = (e) => {
+        if (e.target.closest('button')) return;
+        native('dragWindow').then(r => {
+          state.pinned = Boolean(r.pinned);
+          state.snapEdge = r.snapEdge || state.snapEdge;
+          render();
+          toast(state.pinned ? `已吸附 · ${EDGE_LABELS[state.snapEdge]}` : '自由悬浮模式');
+        });
+      };
+
+      root.querySelector('#quit').onclick = () => native('quitApp');
+      root.querySelector('#col').onclick = async () => { const r = await native('toggleCollapse'); state.collapsed = r.collapsed; render(); };
+
+      const pinBtn = root.querySelector('#pin-btn');
+      pinBtn.onclick = async () => {
+        const r = await native('setPinMode', {});
+        state.pinned = Boolean(r.pinned);
+        state.snapEdge = r.snapEdge || state.snapEdge;
+        render();
+        toast(state.pinned ? `已吸附 · ${EDGE_LABELS[state.snapEdge]}` : '已取消吸附');
+      };
+      pinBtn.oncontextmenu = (e) => { e.preventDefault(); openPinMenu(); };
+
+      root.querySelector('#skin-btn').onclick = () => native('openSettings', { tab: 'appearance' });
+      root.querySelector('#settings-btn').onclick = () => native('openSettings', { tab: 'window' });
+      root.querySelector('#quota-refresh')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        if (btn) { btn.style.transition = 'transform 0.45s ease'; btn.style.transform = 'rotate(360deg)'; }
+        await loadQuotas();
+        toast('额度已刷新');
+      });
+      root.querySelector('#inline-new-btn')?.addEventListener('click', handleSpaceCreate);
+      root.querySelector('#filter-btn')?.addEventListener('click', openFilterModal);
+      root.querySelector('#clr-proj')?.addEventListener('click', () => { state.selectedProjectId = null; render(); });
+      root.querySelector('#clr-flt')?.addEventListener('click', async () => { await persistPrefs({ filterBy: 'all' }); render(); });
+      root.querySelector('#clr-sort')?.addEventListener('click', async () => { await persistPrefs({ sortBy: 'recent' }); render(); });
+      root.querySelector('#new-folder-btn')?.addEventListener('click', () => openProjectModal(null));
+      root.querySelector('#bridge-banner')?.addEventListener('click', (e) => {
+        if (e.target.closest('#bridge-dismiss')) return;
+        openBridgeGuide();
+      });
+      root.querySelector('#bridge-dismiss')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.dismissedBridgeBanner = true;
+        render();
+      });
+      const dismissOnboard = async () => { await persistPrefs({ seenOnboarding: true }); render(); };
+      root.querySelector('#onboard-ok')?.addEventListener('click', dismissOnboard);
+      root.querySelector('#onboard-x')?.addEventListener('click', dismissOnboard);
+
+      const sEl = root.querySelector('#search');
+      sEl.oninput = (e) => {
+        state.search = e.target.value;
+        state.kbdIndex = 0;
+        render();
+        const next = document.getElementById('search');
+        if (next) { next.focus(); next.setSelectionRange(state.search.length, state.search.length); }
+      };
+      sEl.onkeydown = (e) => {
+        const rows = [...document.querySelectorAll('.row[data-k]')];
+        if (!rows.length) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          state.kbdIndex = (state.kbdIndex + 1) % rows.length;
+          rows.forEach((r, i) => r.classList.toggle('kbd-focus', i === state.kbdIndex));
+          rows[state.kbdIndex]?.scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          state.kbdIndex = (state.kbdIndex - 1 + rows.length) % rows.length;
+          rows.forEach((r, i) => r.classList.toggle('kbd-focus', i === state.kbdIndex));
+          rows[state.kbdIndex]?.scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          const target = rows[Math.max(0, state.kbdIndex)] || rows[0];
+          if (target) jump(byKey.get(target.dataset.k));
+        } else if (e.key === 'Escape') {
+          state.search = '';
+          state.kbdIndex = -1;
+          sEl.blur();
+          render();
+        }
+      };
+
+      root.querySelectorAll('[data-sp]').forEach(b => b.onclick = async () => {
+        await persistPrefs({ space: b.dataset.sp });
+        render();
+      });
+
+      root.querySelectorAll('.fav').forEach(tile => {
+        tile.onmousemove = (e) => {
+          const r = tile.getBoundingClientRect();
+          tile.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+          tile.style.setProperty('--my', (e.clientY - r.top) + 'px');
+        };
+      });
+
+      root.querySelectorAll('.group-head').forEach(h => {
+        h.onclick = async () => {
+          const grp = h.parentElement;
+          const g = grp.dataset.g;
+          const nextFolded = !state.prefs.folded?.[g];
+          grp.classList.toggle('folded', nextFolded);
+          const folded = { ...(state.prefs.folded || {}), [g]: nextFolded };
+          await persistPrefs({ folded });
+        };
+      });
+
+      root.querySelector('#add-proj')?.addEventListener('click', () => openProjectModal(null));
+      root.querySelectorAll('[data-proj]').forEach(el => {
+        const proj = projects.find(p => p.id === el.dataset.proj);
+        el.onclick = () => {
+          state.selectedProjectId = state.selectedProjectId === proj.id ? null : proj.id;
+          render();
+          toast(state.selectedProjectId ? `项目筛选 · ${proj.name}` : '已显示全部会话');
+        };
+        el.oncontextmenu = (e) => { e.preventDefault(); openProjectModal(proj); };
+      });
+
+      root.querySelectorAll('[data-star]').forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          toggleStar(byKey.get(btn.dataset.star));
+        };
+      });
+
+      // Hover quick summary preview (550ms delay)
+      let pvTimer = null;
+      const pvEl = document.getElementById('preview');
+      window.hidePreview = () => { clearTimeout(pvTimer); pvEl?.classList.remove('show'); };
+
+      root.querySelectorAll('[data-k]').forEach(el => {
+        const s = byKey.get(el.dataset.k);
+        el.onclick = () => jump(s);
+        el.oncontextmenu = (e) => { hidePreview(); openSessionContextMenu(e, s); };
+        if (el.classList.contains('row')) {
+          el.onmouseenter = () => {
+            clearTimeout(pvTimer);
+            pvTimer = setTimeout(() => {
+              if (!pvEl || !s) return;
+              const m = meta(s);
+              const srcLbl = s.source === 'agy' ? 'Antigravity' : (s.source === 'codex' ? 'Codex' : (s.source === 'claude' ? 'Claude' : (s.appName || s.source)));
+              pvEl.innerHTML = `<div class="pv-head"><span>${esc(m.title)}</span><span class="pv-src">${esc(srcLbl)}</span></div><div class="pv-body">${esc(s.summary || '点击直接切换到此会话')}</div>`;
+              pvEl.classList.add('show');
+            }, 550);
+          };
+          el.onmouseleave = () => hidePreview();
+        }
+        if (el.getAttribute('draggable') === 'true') {
+          el.ondragstart = (e) => {
+            hidePreview();
+            e.dataTransfer.setData('text/plain', s.key);
+            e.dataTransfer.effectAllowed = 'move';
+          };
+        }
+      });
+
+      // Drag & drop sessions onto any Folder group, OR drag Folder headers onto each other to reorder!
+      const bindDropTarget = (el, catId, label) => {
+        el.ondragover = (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (e.dataTransfer.types.includes('application/x-sidedeck-folder')) {
+            el.classList.add('folder-drop-above');
+          } else {
+            el.classList.add('drop-over');
+          }
+        };
+        el.ondragleave = (e) => {
+          if (!el.contains(e.relatedTarget)) {
+            el.classList.remove('drop-over');
+            el.classList.remove('folder-drop-above');
+          }
+        };
+        el.ondrop = async (e) => {
+          e.preventDefault();
+          el.classList.remove('drop-over');
+          el.classList.remove('folder-drop-above');
+          const dragFolderId = e.dataTransfer.getData('application/x-sidedeck-folder');
+          if (dragFolderId && dragFolderId !== catId) {
+            const ids = allCategories().map(c => c.id);
+            const from = ids.indexOf(dragFolderId);
+            const to = ids.indexOf(catId);
+            if (from !== -1 && to !== -1) {
+              const [moved] = ids.splice(from, 1);
+              ids.splice(to, 0, moved);
+              await persistPrefs({ folderOrder: ids });
+              render();
+              toast('已调整文件夹顺序');
+            }
+            return;
+          }
+          const key = e.dataTransfer.getData('text/plain');
+          if (!key || !byKey.has(key)) return;
+          const r = await native('saveStyle', { key, category: catId });
+          if (r.styles) state.styles = r.styles;
+          render();
+          toast(`已放入 · ${label}`);
+        };
+      };
+
+      root.querySelectorAll('[data-drag-folder]').forEach(head => {
+        head.ondragstart = (e) => {
+          e.stopPropagation();
+          e.dataTransfer.setData('application/x-sidedeck-folder', head.dataset.dragFolder);
+          e.dataTransfer.effectAllowed = 'move';
+        };
+      });
+
+      const catMap = new Map(allCategories().map(c => [c.id, c]));
+      root.querySelectorAll('[data-drop-cat]').forEach(el => {
+        const cid = el.dataset.dropCat;
+        const c = catMap.get(cid);
+        bindDropTarget(el, cid, c ? c.name : '文件夹');
+        if (c) {
+          el.querySelector('.group-head')?.addEventListener('contextmenu', (e) => {
+            openFolderContextMenu(e, c, projects);
+          });
+        }
+      });
+
+      // Drag any session row directly onto the top .favs icon grid to Pin it!
+      const favsEl = root.querySelector('.favs');
+      if (favsEl) {
+        favsEl.ondragover = (e) => {
+          if (e.target.closest('[data-proj]')) return;
+          if (e.dataTransfer.types.includes('application/x-sidedeck-proj')) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+          favsEl.classList.add('pin-drop-over');
+        };
+        favsEl.ondragleave = (e) => {
+          if (!favsEl.contains(e.relatedTarget)) favsEl.classList.remove('pin-drop-over');
+        };
+        favsEl.ondrop = async (e) => {
+          if (e.target.closest('[data-proj]')) return;
+          favsEl.classList.remove('pin-drop-over');
+          const key = e.dataTransfer.getData('text/plain');
+          const s = key ? byKey.get(key) : null;
+          if (!s) return;
+          e.preventDefault();
+          if (s.source === 'agy') {
+            s.pinned = true;
+            await native('updateAntigravity', { conversationId: s.id, annotations: { pinned: true } });
+          }
+          const r = await native('saveStyle', { key: s.key, localPinned: true });
+          if (r.styles) state.styles = r.styles;
+          render();
+          toast(`已置顶到图标阵 · ${meta(s).title.slice(0, 12)}`);
+        };
+      }
+
+      // Drag pinned session tiles to reorder among themselves, or drop onto .scroll to unpin!
+      root.querySelectorAll('[data-pintile]').forEach(tile => {
+        const key = tile.dataset.pintile;
+        tile.ondragstart = (e) => {
+          e.stopPropagation();
+          e.dataTransfer.setData('application/x-sidedeck-pintile', key);
+          e.dataTransfer.effectAllowed = 'move';
+        };
+        tile.ondragover = (e) => {
+          if (!e.dataTransfer.types.includes('application/x-sidedeck-pintile')) return;
+          e.preventDefault();
+          tile.classList.add('reorder-over');
+        };
+        tile.ondragleave = () => tile.classList.remove('reorder-over');
+        tile.ondrop = async (e) => {
+          tile.classList.remove('reorder-over');
+          const fromKey = e.dataTransfer.getData('application/x-sidedeck-pintile');
+          if (!fromKey || fromKey === key) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const curKeys = quickSessions.map(x => x.key);
+          const from = curKeys.indexOf(fromKey);
+          const to = curKeys.indexOf(key);
+          if (from !== -1 && to !== -1) {
+            const [moved] = curKeys.splice(from, 1);
+            curKeys.splice(to, 0, moved);
+            await persistPrefs({ pinnedOrder: curKeys });
+            render();
+            toast('已调整图标顺序');
+          }
+        };
+      });
+
+      const scrollEl = root.querySelector('.scroll');
+      if (scrollEl) {
+        scrollEl.ondragover = (e) => {
+          if (!e.dataTransfer.types.includes('application/x-sidedeck-pintile')) return;
+          e.preventDefault();
+          scrollEl.classList.add('unpin-drop-over');
+        };
+        scrollEl.ondragleave = (e) => {
+          if (!scrollEl.contains(e.relatedTarget)) scrollEl.classList.remove('unpin-drop-over');
+        };
+        scrollEl.ondrop = async (e) => {
+          scrollEl.classList.remove('unpin-drop-over');
+          const fromKey = e.dataTransfer.getData('application/x-sidedeck-pintile');
+          const s = fromKey ? byKey.get(fromKey) : null;
+          if (!s) return;
+          e.preventDefault();
+          if (s.source === 'agy') {
+            s.pinned = false;
+            await native('updateAntigravity', { conversationId: s.id, annotations: { pinned: false } });
+          }
+          const r = await native('saveStyle', { key: s.key, localPinned: false });
+          if (r.styles) state.styles = r.styles;
+          render();
+          toast('已从顶部取消置顶');
+        };
+      }
+
+      root.querySelectorAll('[data-proj]').forEach(el => {
+        const p = projects.find(x => x.id === el.dataset.proj);
+        if (!p) return;
+        el.ondragstart = (e) => {
+          e.dataTransfer.setData('application/x-sidedeck-proj', p.id);
+          e.dataTransfer.effectAllowed = 'move';
+        };
+        el.ondragover = (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (e.dataTransfer.types.includes('application/x-sidedeck-proj')) el.classList.add('reorder-over');
+          else el.classList.add('drop-over');
+        };
+        el.ondragleave = () => { el.classList.remove('drop-over'); el.classList.remove('reorder-over'); };
+        el.ondrop = async (e) => {
+          e.preventDefault();
+          el.classList.remove('drop-over');
+          el.classList.remove('reorder-over');
+          const dragProjId = e.dataTransfer.getData('application/x-sidedeck-proj');
+          if (dragProjId && dragProjId !== p.id) {
+            const list = [...getProjects()];
+            const from = list.findIndex(x => x.id === dragProjId);
+            const to = list.findIndex(x => x.id === p.id);
+            if (from !== -1 && to !== -1) {
+              const [moved] = list.splice(from, 1);
+              list.splice(to, 0, moved);
+              await persistPrefs({ projects: list });
+              render();
+              toast('已调整文件夹顺序');
+            }
+            return;
+          }
+          const key = e.dataTransfer.getData('text/plain');
+          if (!key || !byKey.has(key)) return;
+          const r = await native('saveStyle', { key, category: 'proj:' + p.id });
+          if (r.styles) state.styles = r.styles;
+          render();
+          toast(`已放入 · ${p.name}`);
+        };
+        el.oncontextmenu = (e) => openFolderContextMenu(e, catMap.get('proj:' + p.id), projects);
+      });
+    }
+
+    function animateHelloPath() {
+      const path = document.getElementById('hello-path');
+      if (!path) return;
+      const len = Math.ceil(path.getTotalLength()) + 8;
+      path.style.transition = 'none';
+      path.style.strokeDasharray = String(len);
+      path.style.strokeDashoffset = String(len);
+      path.getBoundingClientRect();
+      path.style.transition = 'stroke-dashoffset 1.32s cubic-bezier(0.37, 0, 0.22, 1) 0.1s';
+      path.style.strokeDashoffset = '0';
+    }
+
+    function runSplash() {
+      const el = document.getElementById('splash');
+      if (!el) return;
+      animateHelloPath();
+      let dismissed = false;
+      const dismiss = () => {
+        if (dismissed) return;
+        dismissed = true;
+        el.classList.add('leaving');
+        setTimeout(() => { el.style.display = 'none'; }, 540);
+      };
+      el.onclick = dismiss;
+      setTimeout(dismiss, 2150);
+    }
+
+    function fmtTokens(n) {
+      if (!n || n <= 0) return '0';
+      if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+      if (n >= 1000) return Math.round(n / 1000) + 'K';
+      return String(n);
+    }
+
+    function fmtReset(ts) {
+      if (!ts) return '';
+      const diff = ts - Math.floor(Date.now() / 1000);
+      if (diff <= 0) return '即将重置';
+      const h = Math.floor(diff / 3600);
+      const m = Math.floor((diff % 3600) / 60);
+      return h > 0 ? `${h}h${m}m后重置` : `${m}m后重置`;
+    }
+
+    function quotaBarColor(pct) {
+      if (pct >= 85) return '#ef4444';
+      if (pct >= 60) return '#f59e0b';
+      return '#10b981';
+    }
+
+    function renderQuotaWidget() {
+      if (!state.prefs.quotaEnabled) return '';
+      const q = state.quotas || {};
+      const agents = Array.isArray(state.prefs.quotaAgents) && state.prefs.quotaAgents.length
+        ? state.prefs.quotaAgents
+        : ['codex', 'claude', 'agy'];
+      const claudeBudget = (typeof state.prefs.claudeDailyBudgetM === 'number' && state.prefs.claudeDailyBudgetM > 0)
+        ? state.prefs.claudeDailyBudgetM * 1000000 : 10000000;
+      const agyBudget = (typeof state.prefs.agyDailyBudget === 'number' && state.prefs.agyDailyBudget > 0)
+        ? state.prefs.agyDailyBudget : 30;
+
+      const rows = [];
+      if (agents.includes('codex')) {
+        const c = q.codex || {};
+        const hasPct = typeof c.usedPercent === 'number';
+        const pct = hasPct ? Math.min(100, Math.max(0, Math.round(c.usedPercent))) : 0;
+        const winH = Math.round((c.windowMinutes || 300) / 60);
+        const resetTxt = fmtReset(c.resetsAt);
+        const rightTxt = hasPct ? `${pct}% · ${winH}h` : `${fmtTokens(c.todayTokens)} tok`;
+        const tip = `Codex：${hasPct ? `5h 窗口已用 ${pct}%` : '暂无窗口数据'}${typeof c.weekPercent === 'number' ? ` · 7天已用 ${Math.round(c.weekPercent)}%` : ''}${resetTxt ? ` · ${resetTxt}` : ''} · 今日 ${fmtTokens(c.todayTokens)} tokens`;
+        rows.push(`
+          <div class="quota-item" title="${esc(tip)}">
+            <div class="quota-row">
+              <span class="quota-name"><span class="quota-dot" style="background:#38bdf8"></span>Codex</span>
+              <span class="quota-val">${esc(rightTxt)}</span>
+            </div>
+            <div class="quota-track"><div class="quota-fill" style="width:${hasPct ? pct : Math.min(100, Math.round(((c.todayTokens||0)/10000000)*100))}%;background:${quotaBarColor(pct)}"></div></div>
+          </div>
+        `);
+      }
+      if (agents.includes('claude')) {
+        const cl = q.claude || {};
+        const tok = cl.todayTokens || 0;
+        const pct = Math.min(100, Math.round((tok / claudeBudget) * 100));
+        const tip = `Claude Code：今日 ${fmtTokens(tok)} tokens（${cl.todaySessions || 0} 会话）· 参考日预算 ${fmtTokens(claudeBudget)}`;
+        rows.push(`
+          <div class="quota-item" title="${esc(tip)}">
+            <div class="quota-row">
+              <span class="quota-name"><span class="quota-dot" style="background:#f59e0b"></span>Claude</span>
+              <span class="quota-val">${fmtTokens(tok)} · ${pct}%</span>
+            </div>
+            <div class="quota-track"><div class="quota-fill" style="width:${pct}%;background:${quotaBarColor(pct)}"></div></div>
+          </div>
+        `);
+      }
+      if (agents.includes('agy')) {
+        const ag = q.agy || {};
+        const cnt = ag.todaySessions || 0;
+        const pct = Math.min(100, Math.round((cnt / agyBudget) * 100));
+        const tip = `Antigravity：今日活跃 ${cnt} 会话 · 运行中 ${ag.running || 0} 个 · 参考日上限 ${agyBudget}`;
+        rows.push(`
+          <div class="quota-item" title="${esc(tip)}">
+            <div class="quota-row">
+              <span class="quota-name"><span class="quota-dot" style="background:#a855f7"></span>AGY</span>
+              <span class="quota-val">${cnt} 会话${ag.running ? ` · ${ag.running} 运行` : ''}</span>
+            </div>
+            <div class="quota-track"><div class="quota-fill" style="width:${pct}%;background:${quotaBarColor(pct)}"></div></div>
+          </div>
+        `);
+      }
+      if (!rows.length) return '';
+      return `
+        <div class="quota-card">
+          <div class="quota-head">
+            <span>Agent 额度与用量</span>
+            <button class="quota-ref" id="quota-refresh" title="刷新额度数据">↻</button>
+          </div>
+          ${rows.join('')}
+        </div>
+      `;
+    }
+
+    async function loadQuotas() {
+      if (!state.prefs.quotaEnabled) return;
+      const r = await native('loadQuotas');
+      if (r && r.quotas) {
+        state.quotas = r.quotas;
+        render();
+      }
+    }
+
+    function extractWallpaperTint(dataUrl) {
+      if (!dataUrl) { state.wallpaperTint = ''; applySkin(); return; }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas');
+          c.width = 16; c.height = 16;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0, 16, 16);
+          const d = ctx.getImageData(0, 0, 16, 16).data;
+          let r = 0, g = 0, b = 0, cnt = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 128) continue;
+            r += d[i]; g += d[i + 1]; b += d[i + 2]; cnt++;
+          }
+          if (cnt > 0) {
+            const h = x => Math.round(x / cnt).toString(16).padStart(2, '0');
+            state.wallpaperTint = '#' + h(r) + h(g) + h(b);
+            applySkin();
+          }
+        } catch {}
+      };
+      img.src = dataUrl;
+    }
+
+    async function loadWallpaper() {
+      const r = await native('loadWallpaper');
+      if (r && typeof r.dataUrl === 'string') {
+        state.wallpaperDataUrl = r.dataUrl;
+        extractWallpaperTint(state.wallpaperDataUrl);
+        render();
+      }
+    }
+
+    // Live Monochrome ASCII Koi Pond Engine (runs only when asciiKoiDark / asciiKoiLight is active)
+    let _koiRaf = 0, _koiMode = '', _koiCv = null, _koiRipples = [];
+    function syncAsciiKoiEngine(mode) {
+      if (mode === _koiMode) return;
+      _koiMode = mode;
+      if (_koiRaf) { cancelAnimationFrame(_koiRaf); _koiRaf = 0; }
+      if (!mode) {
+        if (_koiCv) _koiCv.style.display = 'none';
+        return;
+      }
+      if (!_koiCv) {
+        _koiCv = document.createElement('canvas');
+        _koiCv.id = 'ascii-koi-bg';
+        _koiCv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;border-radius:16px;';
+        document.body.insertBefore(_koiCv, document.body.firstChild);
+        window.addEventListener('pointermove', (e) => {
+          if (!_koiMode) return;
+          if (_koiRipples.length < 4 && Math.random() < 0.14) {
+            _koiRipples.push({ x: e.clientX, y: e.clientY, r: 6, maxR: 78, born: performance.now() });
+          }
+        }, { passive: true });
+      }
+      _koiCv.style.display = 'block';
+      let lastDraw = 0;
+      const chars = ' .:-=+*#%@';
+      function tick(now) {
+        if (!_koiMode) return;
+        _koiRaf = requestAnimationFrame(tick);
+        if (now - lastDraw < 42) return; // ~24fps silky & ultra-low CPU
+        lastDraw = now;
+        const w = window.innerWidth, h = window.innerHeight;
+        if (w < 60 || h < 120) return;
+        if (_koiCv.width !== w || _koiCv.height !== h) { _koiCv.width = w; _koiCv.height = h; }
+        const ctx = _koiCv.getContext('2d');
+        const isDark = _koiMode === 'dark';
+        const t = now * 0.001;
+
+        ctx.fillStyle = isDark ? '#070709' : '#fafafa';
+        ctx.fillRect(0, 0, w, h);
+
+        const cw = 7.5, ch = 10.5;
+        const cols = Math.floor(w / cw), rows = Math.floor(h / ch);
+        const pondTop = Math.floor(rows * 0.45);
+        const fgRGB = isDark ? '255,255,255' : '9,9,11';
+
+        const makeKoi = (cx, cy, rx, ry, spd, ph, len) => {
+          const a = t * spd + ph;
+          const hx = cx + Math.cos(a) * rx;
+          const hy = cy + Math.sin(a) * ry;
+          const vx = -Math.sin(a) * rx;
+          const vy = Math.cos(a) * ry;
+          const headAng = Math.atan2(vy, vx);
+          const segs = [];
+          const N = 22;
+          for (let i = 0; i < N; i++) {
+            const u = i / (N - 1);
+            const bend = Math.sin(u * 4.2 - t * 4.2 - ph) * (0.10 + u * u * 0.36) + u * 0.55;
+            const ang = headAng + Math.PI + bend;
+            if (i === 0) segs.push({ x: hx, y: hy, u, a: headAng });
+            else {
+              const p = segs[i - 1], st = len / (N - 1);
+              segs.push({ x: p.x + Math.cos(ang) * st, y: p.y + Math.sin(ang) * st, u, a: ang - Math.PI });
+            }
+          }
+          return { segs, len };
+        };
+
+        const koiLen = Math.min(w * 0.54, 140);
+        const kois = [
+          makeKoi(w * 0.52, h * 0.72, w * 0.24, h * 0.11, 0.38, 0, koiLen),
+          makeKoi(w * 0.48, h * 0.78, w * 0.22, h * 0.10, 0.38, Math.PI, koiLen * 0.86)
+        ];
+
+        _koiRipples = _koiRipples.filter(rp => (now - rp.born) < 1600);
+        ctx.font = '700 9.5px ui-monospace, "SF Mono", Menlo, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        for (let r = pondTop; r < rows - 2; r++) {
+          const py = r * ch + ch * 0.5;
+          const envTop = Math.min(1, ((r - pondTop) / Math.max(1, rows - pondTop)) * 3.2);
+          for (let c = 1; c < cols - 1; c++) {
+            const px = c * cw + cw * 0.5;
+            let best = 0, isFin = false, isTail = false;
+            for (const koi of kois) {
+              for (let i = 0; i < koi.segs.length; i++) {
+                const s = koi.segs[i], u = s.u;
+                const dx = px - s.x, dy = py - s.y;
+                const d = Math.hypot(dx, dy);
+                const rad = u < 0.70
+                  ? Math.sin(Math.pow(u / 0.70, 0.52) * Math.PI) * (koi.len * 0.145) + 2
+                  : 4 + Math.pow((u - 0.70) / 0.30, 1.1) * (koi.len * 0.165);
+                let finV = 0;
+                if (u > 0.18 && u < 0.34) {
+                  const nx = -Math.sin(s.a), ny = Math.cos(s.a);
+                  const sd = Math.abs(dx * nx + dy * ny), al = dx * Math.cos(s.a) + dy * Math.sin(s.a);
+                  if (sd > rad * 0.6 && sd < rad * 2.2 && al < 4 && al > -24) finV = (1 - (sd - rad * 0.6) / (rad * 1.6)) * 0.52;
+                }
+                let v = d < rad ? Math.pow(1 - d / rad, 0.56) : 0;
+                if (v > 0 && u > 0.80) {
+                  const nx = -Math.sin(s.a), ny = Math.cos(s.a);
+                  if (Math.abs(dx * nx + dy * ny) < (u - 0.80) * 58) v *= 0.12;
+                }
+                const tot = Math.max(v, finV);
+                if (tot > best) { best = tot; isFin = (finV >= v && finV > 0.1); isTail = u >= 0.70; }
+              }
+            }
+            if (best > 0.15) {
+              const idx = Math.min(chars.length - 1, Math.floor(best * chars.length));
+              ctx.fillStyle = `rgba(${fgRGB},${(isTail ? 0.16 + best * 0.52 : 0.26 + best * 0.68)})`;
+              ctx.fillText(isFin ? '/' : chars[idx], px, py);
+              continue;
+            }
+            let rip = 0;
+            for (const rp of _koiRipples) {
+              const p = (now - rp.born) / 1600;
+              const cr = rp.r + p * rp.maxR;
+              const diff = Math.abs(Math.hypot(px - rp.x, py - rp.y) - cr);
+              if (diff < 8) rip = Math.max(rip, (1 - diff / 8) * (1 - p));
+            }
+            if (rip > 0.14) {
+              ctx.fillStyle = `rgba(${fgRGB},${rip * 0.34 * envTop})`;
+              ctx.fillText(rip > 0.45 ? '-' : ':', px, py);
+            } else if ((r % 3 === 0) && (c % 4 === 0)) {
+              ctx.fillStyle = `rgba(${fgRGB},${0.06 * envTop})`;
+              ctx.fillText('·', px, py);
+            }
+          }
+        }
+      }
+      _koiRaf = requestAnimationFrame(tick);
+    }
+
+    runSplash();
+    load().then(() => { loadWallpaper(); if (state.prefs.quotaEnabled) loadQuotas(); });
+    setInterval(load, 3000);
+    setInterval(() => { if (state.prefs.quotaEnabled) loadQuotas(); }, 30000);
+  </script>
+</body>
+</html>

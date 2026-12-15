@@ -1,0 +1,19 @@
+{
+  "sidedeck-bridge": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "command": "node sync.mjs",
+        "timeout": 3,
+        "type": "command"
+      }
+    ],
+    "PostInvocation": [
+      {
+        "command": "node sync.mjs",
+        "timeout": 3,
+        "type": "command"
+      }
+    ]
+  }
+}

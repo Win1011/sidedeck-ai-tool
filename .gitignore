@@ -1,0 +1,19 @@
+# Built app bundles and disk images
+SideDeck.app/
+*.dmg
+
+# Local compiler output. The app the user is running lives outside this repo.
+/SideDeck
+/build/
+
+# Promo footage and generated media. Not part of the app source.
+/promo/
+*.mp4
+!website/assets/promo.mp4
+*.mov
+*.wav
+
+# Local website full-page preview screenshot
+website/preview-fullpage.png
+
+.DS_Store

@@ -1,0 +1,23 @@
+{
+  "args": [
+    "server.mjs"
+  ],
+  "command": "node",
+  "description": "Enables instant conversation switching from SideDeck.",
+  "display_name": "SideDeck Navigation",
+  "env": {
+    "SIDEDECK_JUMP_SOCKET": ""
+  },
+  "has_web_ui": true,
+  "restart_policy": "on-failure",
+  "ui_config": {
+    "display_name": "SideDeck Navigation",
+    "views": [
+      {
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_UNSPECIFIED",
+        "path": "/",
+        "title": "SideDeck Navigation"
+      }
+    ]
+  }
+}
